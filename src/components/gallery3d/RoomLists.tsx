@@ -14,7 +14,7 @@ export function RoomGrid({ plan }: { plan: GalleryPlan }) {
             <h2 id={`room-${room.id}`} className="display-lg">{room.title}</h2>
             <p className="shrink-0 text-sm text-stone">{room.subtitle}</p>
           </div>
-          <ul className="grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-8 lg:grid-cols-4">
             {room.artworkIndexes.map((index) => (
               <li key={plan.artworks[index].artwork.id}>
                 <ArtworkCard artwork={plan.artworks[index].artwork} />

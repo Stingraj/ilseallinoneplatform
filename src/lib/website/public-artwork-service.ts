@@ -79,10 +79,10 @@ export const getPublicProfile = cache(async (): Promise<PublicProfile | null> =>
   if (!current.error) return toPublicProfile(current.data);
   if (!isMissingRelation(current.error)) return null;
 
-  // Before the migration: read only the public columns of the original table.
+  // Before the migration: read only the public columns that the original table has. One unknown name fails the whole read.
   const legacy = await supabase
     .from('artist_profile')
-    .select('full_name, bio, biography, statement, artist_statement, location, nationality, instagram, website, profile_photo_url, updated_at')
+    .select('full_name, bio, statement, location, website_url, profile_photo_url, updated_at')
     .order('updated_at', { ascending: false })
     .limit(1)
     .maybeSingle();

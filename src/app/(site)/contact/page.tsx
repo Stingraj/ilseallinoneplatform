@@ -6,11 +6,10 @@ export const metadata: Metadata = { title: 'Contact', description: 'Enquiries ab
 
 export default function ContactPage() {
   return (
-    <div className="site-container grid gap-16 pb-28 pt-32 sm:pt-40 lg:grid-cols-12">
+    <div className="site-container grid gap-16 pb-28 pt-8 sm:pt-14 lg:grid-cols-12">
       <div className="lg:col-span-5">
-        <p className="eyebrow">Contact</p>
-        <h1 className="display-xl mt-4">Write to the studio</h1>
-        <p className="mt-8 max-w-sm text-[15px] leading-7 text-ink/80">
+        <h1 className="display-xl">Write to the studio</h1>
+        <p className="mt-8 max-w-sm text-[15px] leading-7 text-ink">
           For acquisitions, private viewings, commissions, press and exhibitions. Every message is read and answered personally.
         </p>
         <dl className="mt-12 space-y-6 text-sm">
@@ -26,7 +25,7 @@ export default function ContactPage() {
           </div>
         </dl>
       </div>
-      <div className="lg:col-span-6 lg:col-start-7 lg:pt-10">
+      <div className="lg:col-span-6 lg:col-start-7 lg:pt-3">
         <EnquiryForm sourcePage="/contact" />
       </div>
     </div>

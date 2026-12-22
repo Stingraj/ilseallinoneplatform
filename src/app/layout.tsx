@@ -1,14 +1,22 @@
 import './globals.css';
 import type { Metadata } from 'next';
-import { Bricolage_Grotesque, Cormorant_Garamond, Inter } from 'next/font/google';
+import { Ballet, Bricolage_Grotesque, Cormorant_Garamond, Courier_Prime, Gaegu, Inter, Patrick_Hand } from 'next/font/google';
 import { SITE } from '@/lib/site/config';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const display = Cormorant_Garamond({
+// Public site: typewriter captions, charcoal handwriting and the engraved script of the name.
+const type = Courier_Prime({ subsets: ['latin'], weight: ['400', '700'], style: ['normal', 'italic'], variable: '--font-type' });
+const hand = Gaegu({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-hand' });
+// Gaegu has no "ø" (Sørensen); this hand supplies the letters it lacks.
+const handExtra = Patrick_Hand({ subsets: ['latin'], weight: '400', variable: '--font-hand-extra', preload: false });
+const script = Ballet({ subsets: ['latin'], variable: '--font-script' });
+// Room titles and wall labels inside the 3D Gallery Walk.
+const gallery = Cormorant_Garamond({
   subsets: ['latin'],
   weight: ['300', '400', '500'],
   style: ['normal', 'italic'],
-  variable: '--font-display',
+  variable: '--font-gallery',
+  preload: false,
 });
 const studio = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-studio' });
 
@@ -21,7 +29,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`light ${inter.variable} ${display.variable} ${studio.variable}`}>
+    <html lang="en" className={`light ${inter.variable} ${type.variable} ${hand.variable} ${handExtra.variable} ${script.variable} ${gallery.variable} ${studio.variable}`}>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

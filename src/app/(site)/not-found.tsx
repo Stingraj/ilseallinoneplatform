@@ -2,10 +2,9 @@ import Link from 'next/link';
 
 export default function NotFound() {
   return (
-    <div className="site-container flex min-h-[70vh] flex-col justify-center pt-24">
-      <p className="eyebrow">404</p>
-      <h1 className="display-lg mt-4">This page could not be found.</h1>
-      <Link href="/artworks" className="link-underline mt-8 w-fit text-[12px] font-medium uppercase tracking-[0.22em]">Browse the works</Link>
+    <div className="site-container flex flex-1 flex-col items-center justify-center py-24 text-center">
+      <h1 className="display-lg">This page could not be found.</h1>
+      <Link href="/artworks" className="mt-8 py-2 font-display text-[13px] font-bold uppercase underline underline-offset-4">See the works</Link>
     </div>
   );
 }

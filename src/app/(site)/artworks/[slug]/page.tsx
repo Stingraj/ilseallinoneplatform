@@ -53,68 +53,63 @@ export default async function ArtworkPage({ params }: { params: Promise<{ slug: 
   ];
 
   return (
-    <article className="pb-24 pt-20 sm:pt-24">
+    <article className="pb-24 pt-2">
       <TrackView event="artwork_view" artworkId={artwork.id} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
-      <div className="grid lg:min-h-[calc(100svh-6rem)] lg:grid-cols-12">
-        <div className="relative h-[70svh] bg-[#E9E4DD] lg:col-span-8 lg:h-auto">
-          <div className="absolute inset-0 p-6 sm:p-12 lg:p-16">
-            <div className="relative h-full w-full">
-              <ArtworkLightbox src={artwork.imageUrl} alt={artwork.title} />
-            </div>
+      <div className="grid gap-10 px-5 sm:px-9 lg:grid-cols-12 lg:gap-16">
+        <div className="lg:col-span-7">
+          <div className="relative h-[62svh] lg:sticky lg:top-[84px] lg:h-[calc(100svh-120px)]">
+            <ArtworkLightbox src={artwork.imageUrl} alt={artwork.title} />
           </div>
         </div>
 
-        <div className="site-container flex flex-col justify-between gap-12 py-12 lg:col-span-4 lg:px-12 lg:py-16">
-          <div>
-            <nav aria-label="Breadcrumb" className="eyebrow">
-              <Link href="/artworks" className="hover:text-ink">Works</Link>
-              {group && (
-                <>
-                  {' / '}
-                  <Link href={`/collections/${slugify(group)}`} className="hover:text-ink">{group}</Link>
-                </>
-              )}
-            </nav>
-            <h1 className="mt-6 font-display text-5xl font-light italic leading-[1.02] sm:text-6xl">{artwork.title}</h1>
+        <div className="lg:col-span-5 lg:max-w-md lg:py-10">
+          <nav aria-label="Breadcrumb" className="eyebrow">
+            <Link href="/artworks" className="hover:text-ink hover:underline">Works</Link>
+            {group && (
+              <>
+                {' / '}
+                <Link href={`/collections/${slugify(group)}`} className="hover:text-ink hover:underline">{group}</Link>
+              </>
+            )}
+          </nav>
+          <h1 className="mt-5 font-display text-2xl uppercase leading-tight tracking-normal sm:text-[28px]">{artwork.title}</h1>
+          <p className="mt-2 font-display text-lg font-bold uppercase"><AvailabilityLabel artwork={artwork} /></p>
 
-            <dl className="mt-10 divide-y divide-ink/10 border-y border-ink/10 text-sm">
+          {facts.some(([, value]) => value) && (
+            <dl className="mt-8 divide-y divide-ink/10 border-y border-ink/10 text-sm">
               {facts.filter(([, value]) => value).map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-6 py-3">
                   <dt className="text-stone">{label}</dt>
                   <dd className="text-right">{value}</dd>
                 </div>
               ))}
-              <div className="flex justify-between gap-6 py-3">
-                <dt className="text-stone">Availability</dt>
-                <dd><AvailabilityLabel artwork={artwork} className="text-ink" /></dd>
-              </div>
             </dl>
+          )}
 
-            {artwork.description && (
-              <div className="mt-10 space-y-4 text-[15px] leading-7 text-ink/80">
-                {artwork.description.split(/\n\s*\n/).map((paragraph, index) => (
-                  <p key={index}>{paragraph}</p>
-                ))}
-              </div>
-            )}
-          </div>
+          {artwork.description && (
+            <div className="mt-8 space-y-4 text-[15px] leading-7">
+              {artwork.description.split(/\n\s*\n/).map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+            </div>
+          )}
 
-          <div id="enquire">
-            <h2 className="eyebrow mb-6">{artwork.availability === 'Sold' ? 'Ask about similar works' : 'Enquire'}</h2>
+          <div id="enquire" className="mt-14">
+            <h2 className="display-lg mb-8">{artwork.availability === 'Sold' ? 'Ask about similar works' : 'Ask about this work'}</h2>
             <EnquiryForm artwork={{ id: artwork.id, title: artwork.title }} sourcePage={`/artworks/${artwork.slug}`} compact />
           </div>
         </div>
       </div>
 
       {related.length > 0 && (
-        <section className="site-container mt-24 border-t border-ink/15 pt-10" aria-labelledby="related">
-          <h2 id="related" className="display-lg mb-12">{group ? `More from ${group}` : 'More works'}</h2>
-          <ul className="grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="mt-28 px-5 sm:px-9" aria-labelledby="related">
+          <h2 id="related" className="display-lg mb-10 text-center">{group && related.every((item) => (item.collection ?? item.series) === group) ? `More from ${group}` : 'More works'}</h2>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-8 lg:grid-cols-4">
             {related.map((item) => (
               <li key={item.id}>
-                <ArtworkCard artwork={item} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" />
+                <ArtworkCard artwork={item} />
               </li>
             ))}
           </ul>

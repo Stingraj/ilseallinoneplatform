@@ -93,13 +93,22 @@
     @apply mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12;
   }
   .eyebrow {
-    @apply text-[11px] font-medium uppercase tracking-[0.28em] text-stone;
+    @apply font-display text-[12px] uppercase tracking-[0.06em] text-stone;
   }
   .display-xl {
-    @apply font-display text-[clamp(3rem,9vw,8.5rem)] font-light leading-[0.92] tracking-[-0.02em];
+    @apply font-hand text-[clamp(2.75rem,5vw,4.25rem)] font-bold leading-[1] tracking-normal;
+    filter: url(#charcoal);
   }
   .display-lg {
-    @apply font-display text-[clamp(2.25rem,5vw,4.5rem)] font-light leading-[1] tracking-[-0.015em];
+    @apply font-hand text-[clamp(2rem,3.2vw,2.75rem)] font-bold leading-[1.05] tracking-normal;
+    filter: url(#charcoal);
+  }
+  /* Roughens lettering and line drawings into charcoal. The filter itself is drawn once in <CharcoalFilter />. */
+  .charcoal {
+    filter: url(#charcoal);
+  }
+  .site-button {
+    @apply inline-flex h-12 w-fit items-center justify-center border border-ink bg-ink px-7 font-display text-[13px] font-bold uppercase tracking-[0.04em] text-paper transition hover:bg-paper hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-60;
   }
   .link-underline {
     @apply relative inline-block after:absolute after:bottom-[-2px] after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-500 hover:after:scale-x-100;

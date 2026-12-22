@@ -1,122 +1,109 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArtworkCard } from '@/components/site/artwork-card';
-import { slugify } from '@/lib/website/mappers';
+import { FilterMenu } from '@/components/site/filter-menu';
+import { catalogueHref, filterOptions, readSearch, selectArtworks, SORTS, type FilterKey } from '@/lib/website/catalogue';
 import { getPublicArtworks } from '@/lib/website/public-artwork-service';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Works', description: 'Paintings and works on paper, with availability.' };
 export const revalidate = 300;
 
-type Search = { collection?: string; medium?: string; availability?: string; q?: string };
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'availability', label: 'Availability' },
+  { key: 'medium', label: 'Medium' },
+  { key: 'collection', label: 'Collection' },
+];
 
-function chipHref(current: Search, key: keyof Search, value?: string) {
-  const params = new URLSearchParams();
-  for (const [name, existing] of Object.entries(current)) if (existing && name !== key) params.set(name, existing);
-  if (value) params.set(key, value);
-  const query = params.toString();
-  return query ? `/artworks?${query}` : '/artworks';
-}
-
-function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+function GridIcon({ cells }: { cells: 2 | 3 }) {
+  const size = 16 / cells;
   return (
-    <Link
-      href={href}
-      scroll={false}
-      aria-current={active ? 'true' : undefined}
-      className={cn(
-        'inline-flex h-9 items-center whitespace-nowrap border px-4 text-[12px] tracking-[0.08em] transition',
-        active ? 'border-ink bg-ink text-paper' : 'border-ink/20 text-ink hover:border-ink'
-      )}
-    >
-      {children}
-    </Link>
+    <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor">
+      {Array.from({ length: cells * cells }, (_, i) => (
+        <rect key={i} x={(i % cells) * size + 0.6} y={Math.floor(i / cells) * size + 0.6} width={size - 1.4} height={size - 1.4} />
+      ))}
+    </svg>
   );
 }
 
-export default async function ArtworksPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const search = await searchParams;
+export default async function ArtworksPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const search = readSearch(await searchParams);
   const { artworks, error } = await getPublicArtworks();
-
-  const collections = [...new Set(artworks.map((a) => a.collection ?? a.series).filter(Boolean) as string[])].sort();
-  const mediums = [...new Set(artworks.map((a) => a.medium).filter(Boolean) as string[])].sort();
-  const query = search.q?.trim().toLowerCase();
-
-  const shown = artworks.filter((artwork) => {
-    if (search.collection && slugify(artwork.collection ?? artwork.series ?? '') !== search.collection) return false;
-    if (search.medium && slugify(artwork.medium ?? '') !== search.medium) return false;
-    if (search.availability === 'available' && artwork.availability !== 'Available') return false;
-    if (query && ![artwork.title, artwork.medium, artwork.collection, artwork.series].some((v) => v?.toLowerCase().includes(query))) return false;
-    return true;
-  });
+  const shown = selectArtworks(artworks, search);
+  const large = search.view === 'large';
+  const filtered = Boolean(search.availability || search.medium || search.collection || search.q);
+  const sort = SORTS.find((option) => option.value === (search.sort ?? '')) ?? SORTS[0];
 
   return (
-    <div className="site-container pb-28 pt-32 sm:pt-40">
-      <header className="mb-12 grid gap-8 lg:grid-cols-12 lg:items-end">
-        <div className="lg:col-span-7">
-          <p className="eyebrow">Catalogue</p>
-          <h1 className="display-xl mt-4">Works</h1>
-        </div>
-        <form action="/artworks" className="lg:col-span-4 lg:col-start-9" role="search">
-          {search.collection && <input type="hidden" name="collection" value={search.collection} />}
-          {search.medium && <input type="hidden" name="medium" value={search.medium} />}
-          {search.availability && <input type="hidden" name="availability" value={search.availability} />}
-          <label htmlFor="works-search" className="sr-only">Search works</label>
-          <input
-            id="works-search"
-            name="q"
-            defaultValue={search.q}
-            placeholder="Search by title, medium or series"
-            className="w-full border-0 border-b border-ink/25 bg-transparent px-0 py-3 focus:border-ink focus:outline-none focus:ring-0"
-          />
-        </form>
-      </header>
+    <div className="px-5 pb-24 pt-2 sm:px-9">
+      <h1 className="sr-only">Works</h1>
 
-      <div className="mb-12 space-y-4 border-y border-ink/10 py-5">
-        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-          <Chip href={chipHref(search, 'availability')} active={!search.availability}>All works</Chip>
-          <Chip href={chipHref(search, 'availability', 'available')} active={search.availability === 'available'}>Available</Chip>
-          {collections.map((name) => (
-            <Chip key={name} href={chipHref(search, 'collection', search.collection === slugify(name) ? undefined : slugify(name))} active={search.collection === slugify(name)}>
-              {name}
-            </Chip>
-          ))}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-8 text-[14px] sm:mb-10">
+        <div className="flex flex-wrap items-center gap-x-6">
+          {FILTERS.map(({ key, label }) => {
+            const options = filterOptions(artworks, key);
+            if (options.length === 0) return null;
+            return (
+              <FilterMenu
+                key={key}
+                label={label}
+                current={options.find((option) => option.value === search[key])?.label}
+                items={[
+                  { label: 'All', href: catalogueHref(search, { [key]: undefined }), active: !search[key] },
+                  ...options.map((option) => ({
+                    label: option.label,
+                    href: catalogueHref(search, { [key]: option.value }),
+                    active: search[key] === option.value,
+                  })),
+                ]}
+              />
+            );
+          })}
+          {filtered && (
+            <Link href={catalogueHref({ sort: search.sort, view: search.view })} scroll={false} className="flex h-11 items-center underline underline-offset-4">
+              Clear
+            </Link>
+          )}
         </div>
-        {mediums.length > 1 && (
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-            {mediums.map((name) => (
-              <Chip key={name} href={chipHref(search, 'medium', search.medium === slugify(name) ? undefined : slugify(name))} active={search.medium === slugify(name)}>
-                {name}
-              </Chip>
-            ))}
+        {!error && (
+          <div className="flex items-center gap-x-6">
+            <p aria-live="polite" className="text-stone">{shown.length} {shown.length === 1 ? 'item' : 'items'}</p>
+            <FilterMenu
+              label="Sort"
+              align="right"
+              current={sort.value ? sort.label : undefined}
+              items={SORTS.map((option) => ({ label: option.label, href: catalogueHref(search, { sort: option.value }), active: option === sort }))}
+            />
+            <div className="flex">
+              {([['', 'Small images', 3], ['large', 'Large images', 2]] as const).map(([view, label, cells]) => (
+                <Link
+                  key={label}
+                  href={catalogueHref(search, { view })}
+                  scroll={false}
+                  aria-label={label}
+                  aria-current={large === Boolean(view) ? 'true' : undefined}
+                  className={cn('flex h-11 w-8 items-center justify-center hover:text-ink', large === Boolean(view) ? 'text-ink' : 'text-ink/35')}
+                >
+                  <GridIcon cells={cells} />
+                </Link>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
-      {error && <p role="alert" className="mb-8 text-stone">The catalogue could not be loaded just now. Please try again shortly.</p>}
-
-      {!error && (
-        <p className="mb-8 text-sm text-stone" aria-live="polite">
-          {shown.length} {shown.length === 1 ? 'work' : 'works'}
-        </p>
-      )}
-
-      {error ? null : shown.length === 0 ? (
-        <div className="py-20 text-center">
-          {artworks.length === 0 ? (
-            <p className="font-display text-3xl italic">New works are being added. Please check back soon.</p>
-          ) : (
-            <>
-              <p className="font-display text-3xl italic">No works match these filters.</p>
-              <Link href="/artworks" className="link-underline mt-6 inline-block text-[12px] uppercase tracking-[0.22em]">Clear filters</Link>
-            </>
-          )}
+      {error ? (
+        <p role="alert" className="py-24 text-center font-display">The works could not be loaded just now. Please try again shortly.</p>
+      ) : shown.length === 0 ? (
+        <div className="py-24 text-center font-display">
+          <p>{artworks.length === 0 ? 'New works are being added. Please check back soon.' : 'No works match these filters.'}</p>
+          {filtered && <Link href="/artworks" className="mt-4 inline-block py-2 underline underline-offset-4">See all works</Link>}
         </div>
       ) : (
-        <ul className="grid gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className={cn('grid gap-x-4 gap-y-12 sm:gap-x-8 sm:gap-y-16', large ? 'sm:grid-cols-2' : 'grid-cols-2 lg:grid-cols-4')}>
           {shown.map((artwork, index) => (
             <li key={artwork.id}>
-              <ArtworkCard artwork={artwork} priority={index < 3} />
+              <ArtworkCard artwork={artwork} eager={index < 4} sizes={large ? '(min-width: 640px) 50vw, 100vw' : '(min-width: 1024px) 25vw, 50vw'} />
             </li>
           ))}
         </ul>

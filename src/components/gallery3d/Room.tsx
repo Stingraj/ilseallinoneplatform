@@ -71,7 +71,7 @@ function useNameTexture(name: string, enabled: boolean) {
     canvas.width = 1024;
     canvas.height = 1024;
     const ctx = canvas.getContext('2d')!;
-    const family = getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim() || 'Georgia, serif';
+    const family = getComputedStyle(document.documentElement).getPropertyValue('--font-gallery').trim() || 'Georgia, serif';
     ctx.fillStyle = '#e9e2d4';
     ctx.fillRect(0, 0, 1024, 1024);
     ctx.fillStyle = '#1c1b1a';

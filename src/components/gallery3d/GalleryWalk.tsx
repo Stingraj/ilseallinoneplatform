@@ -40,11 +40,11 @@ export function GalleryWalk({ plan, fallback, textIndex, notice }: Props) {
     return (
       <>
         <div className="gw-loading fixed inset-0 z-[60] flex items-center justify-center bg-ink text-paper">
-          <p className="font-display text-3xl italic">Opening the gallery…</p>
+          <p className="font-gallery text-3xl italic">Opening the gallery…</p>
         </div>
         <noscript>
           <style>{'.gw-loading{display:none}'}</style>
-          <div className="site-container pb-24 pt-32">{fallback}</div>
+          <div className="site-container pb-24 pt-12">{fallback}</div>
         </noscript>
       </>
     );
@@ -71,7 +71,7 @@ export function GalleryWalk({ plan, fallback, textIndex, notice }: Props) {
 
   const why = message ?? capability?.reason ?? (plan.artworks.length === 0 ? 'The works are being prepared for the 3D gallery.' : null);
   return (
-    <div className="site-container pb-28 pt-32 sm:pt-40">
+    <div className="site-container pb-28 pt-8 sm:pt-12">
       <p className="eyebrow">Gallery Walk</p>
       <h1 className="display-xl mt-4">The works, by room</h1>
       {notice && <p className="mt-6 border border-signal/40 bg-signal/5 px-4 py-3 text-sm text-signal">{notice}</p>}
