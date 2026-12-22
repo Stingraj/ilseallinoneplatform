@@ -6,8 +6,9 @@ import { SITE } from '@/lib/site/config';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 // Public site: typewriter captions, charcoal handwriting and the engraved script of the name.
 const type = Courier_Prime({ subsets: ['latin'], weight: ['400', '700'], style: ['normal', 'italic'], variable: '--font-type' });
-const hand = Gaegu({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-hand' });
-// Gaegu has no "ø" (Sørensen); this hand supplies the letters it lacks.
+const hand = Gaegu({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-hand', adjustFontFallback: false });
+// Gaegu has no "ø" (Sørensen); this hand supplies the letters it lacks. Gaegu's automatic
+// Arial fallback is off, or it would be used first.
 const handExtra = Patrick_Hand({ subsets: ['latin'], weight: '400', variable: '--font-hand-extra', preload: false });
 const script = Ballet({ subsets: ['latin'], variable: '--font-script' });
 // Room titles and wall labels inside the 3D Gallery Walk.

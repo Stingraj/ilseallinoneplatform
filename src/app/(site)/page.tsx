@@ -17,12 +17,12 @@ const corner =
 export default async function HomePage() {
   const { artworks } = await getPublicArtworks();
   return (
-    <div className="relative flex min-h-[560px] flex-1 flex-col overflow-hidden">
+    <div className="relative flex min-h-[600px] flex-1 sm:min-h-[760px] flex-col overflow-hidden">
       <HangingPainting artworks={artworks} />
 
-      <div className="absolute left-1/2 top-[43%] w-[330px] -translate-x-1/2 -translate-y-1/2 sm:w-[400px] lg:top-[40%]">
+      <div className="absolute left-1/2 top-[43%] z-20 w-[330px] -translate-x-1/2 -translate-y-1/2 sm:w-[400px] lg:top-[40%]">
         <h1 aria-label={SITE.artistName} className="relative h-[190px] sm:h-[225px]">
-          <span aria-hidden className="charcoal absolute left-3 top-1 font-hand text-[92px] font-bold leading-none sm:text-[112px]">Ilse</span>
+          <span aria-hidden className="charcoal absolute left-3 top-1 font-hand text-[92px] font-bold leading-none sm:text-[112px]">Ilse</span>{' '}
           <span aria-hidden className="absolute bottom-0 right-2 font-script text-[78px] leading-[1.25] sm:text-[98px]">Murdock</span>
         </h1>
         <StudioNote className="absolute -top-3 right-2 -rotate-6 px-2 py-2 text-left transition-transform hover:-rotate-3 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-magenta sm:-top-6 sm:right-6" />
