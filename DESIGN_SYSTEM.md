@@ -4,25 +4,22 @@ Two deliberately different moods sharing one codebase: a quiet, premium **galler
 
 ## Public gallery
 
-Derived from the existing website's identity (off-white paper, near-black ink, one red accent, Inter + serif), raised to an editorial, international-gallery scale. The blueprint's coral/lilac/yellow/mint palette competes with the paintings, so it is used in the studio instead.
+Minimal white site, after the layout of diyadiya.studio (plan: `docs/superpowers/specs/2026-12-22-minimal-site-design.md`). One rule: the page is white paper, and the only colour comes from Ilse's paintings, the two trees and the pink note.
 
 | Token | Value | Use |
 |---|---|---|
-| `paper` | `#F5F2EE` | Page background (from the existing site) |
-| `ink` | `#1C1B1A` | Text, buttons, footer |
-| `stone` | `#8A857F` | Secondary text, labels |
-| `signal` | `#CC0000` | Sold dot, form errors (existing site's red) |
-| Mat | `#E9E4DD` | Image placeholders / artwork backgrounds |
+| `paper` | `#FFFFFF` | Page background |
+| `ink` | see `tailwind.config.ts` | Text, drawn icons |
+| `stone` | `#6F6B66` | Secondary text |
+| `magenta` | `#D6009A` | The "Important message!" note only |
 
-Type: **Cormorant Garamond** (display, light weights, italic for artwork titles), **Inter** (UI, body). Classes: `.display-xl` (clamp 48–136px), `.display-lg`, `.eyebrow` (11px, 0.28em tracking, uppercase).
+Type: **Gaegu** with a charcoal filter (`font-hand`, `.display-xl`, `.display-lg`, `.charcoal`; Patrick Hand supplies "ø"), **Ballet** (`font-script`, the surname and "Explore"), **Courier Prime** (`font-display`, titles and captions in capitals), **Inter** (UI, body). **Cormorant Garamond** (`font-gallery`) is used only inside the 3D Gallery Walk.
 
-Layout: `.site-container` max 1440px, 20/32/48px gutters. Asymmetric 12-column grids (7 + 4 offset, staggered columns), generous vertical rhythm (96–128px sections). Full-bleed hero artwork on Home; artwork detail splits 8/4 with the work on a mat.
-
-Motion: `Reveal` fades content up once as it enters the viewport; images scale 3% on hover over 1.2s; all motion is removed under `prefers-reduced-motion`. Content is never hidden if JavaScript fails.
-
-Images: Supabase Storage URLs go through `next/image` (responsive `sizes`, AVIF/WebP, lazy below the fold, priority for heroes). Images from any other host (old stock placeholders) show an honest "Image forthcoming" panel instead.
-
-Components: `SiteHeader` (transparent over the hero, solid on scroll, full-screen mobile menu with Escape and focus handling), `SiteFooter` (newsletter with explicit consent), `ArtworkCard`, `AvailabilityLabel`, `ArtworkLightbox` (native `<dialog>`, keyboard accessible), `EnquiryForm` (artwork context, honeypot, timing check, consent), `NewsletterForm`.
+- Home is one screen: a painting on a wire, the name, the note, two trees, a thin footer. "Explore" opens the works.
+- Works: square cells, 4 per row (2 on phones), picture on white, centred title with price or availability below. Filters and sort are links, so they work without JavaScript and can be shared.
+- Photographs: `public/site/works/*.webp` are the archive photographs cropped, with the grey wall corrected to white. The mapping is in `src/lib/website/prepared-photographs.ts`; a work without one shows its archive photograph. The full-screen view always shows the archive photograph.
+- `public/site/tree.webp` and `birch.webp` are generated decoration, not works by the artist. Never list or label them as artworks.
+- The hanging painting sways slowly and stays still when the visitor prefers reduced motion.
 
 ## Studio dashboard
 

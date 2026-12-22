@@ -100,7 +100,7 @@ export function InspectOverlay({ artwork, onClose }: { artwork: PublicArtwork; o
 
       <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-4 sm:p-6">
         <div className="min-w-0">
-          <p className="truncate font-display text-2xl italic">{artwork.title}</p>
+          <p className="truncate font-gallery text-2xl italic">{artwork.title}</p>
           <p className="text-sm text-paper/60">{[artwork.medium, artwork.year, artwork.dimensions].filter(Boolean).join(' · ')}</p>
         </div>
         <button type="button" onClick={onClose} className="flex h-11 items-center gap-2 border border-paper/40 px-4 text-[12px] uppercase tracking-[0.2em] hover:bg-paper hover:text-ink">

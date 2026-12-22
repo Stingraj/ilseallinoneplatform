@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { CharcoalFilter } from '@/components/site/drawings';
 import { ArtworkImage } from '@/components/site/artwork-image';
 import { EnquiryForm } from '@/components/site/enquiry-form';
 import { TrackView } from '@/components/site/track-view';
@@ -18,9 +19,10 @@ const CLOSED_COPY = {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="site min-h-screen">
+    <div className="site relative min-h-screen">
+      <CharcoalFilter />
       <header className="site-container flex h-20 items-center justify-between">
-        <Link href="/" className="font-display text-xl">{SITE.artistName}</Link>
+        <Link href="/" className="charcoal font-hand text-2xl font-bold">{SITE.artistName}</Link>
         <span className="eyebrow">Private viewing</span>
       </header>
       <main className="site-container pb-28 pt-10">{children}</main>
@@ -59,7 +61,7 @@ export default async function ViewingRoomPage({ params }: { params: Promise<{ to
       <TrackView event="viewing_room_open" />
       <p className="eyebrow">Prepared for you</p>
       <h1 className="display-xl mt-4 max-w-5xl">{room.title}</h1>
-      {room.intro && <p className="mt-8 max-w-2xl text-[16px] leading-8 text-ink/80">{room.intro}</p>}
+      {room.intro && <p className="mt-8 max-w-2xl text-[16px] leading-8 text-ink">{room.intro}</p>}
       {room.expiresAt && (
         <p className="mt-4 text-sm text-stone">
           Available until {new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date(room.expiresAt))}
@@ -69,15 +71,15 @@ export default async function ViewingRoomPage({ params }: { params: Promise<{ to
       <ul className="mt-20 space-y-28">
         {artworks.map((artwork, index) => (
           <li key={artwork.id} className="grid gap-10 lg:grid-cols-12 lg:items-center">
-            <div className="relative aspect-[4/5] bg-[#E9E4DD] lg:col-span-7">
-              <ArtworkImage src={artwork.imageUrl} alt={artwork.title} sizes="(min-width: 1024px) 58vw, 100vw" priority={index === 0} fit="contain" />
+            <div className="relative aspect-[4/5] lg:col-span-7">
+              <ArtworkImage src={artwork.imageUrl} alt={artwork.title} sizes="(min-width: 1024px) 58vw, 100vw" eager={index === 0} fit="contain" />
             </div>
             <div className="lg:col-span-4 lg:col-start-9">
-              <h2 className="font-display text-4xl font-light italic">{artwork.title}</h2>
+              <h2 className="font-display text-2xl uppercase tracking-normal">{artwork.title}</h2>
               <p className="mt-4 text-stone">{[artwork.medium, artwork.dimensions, artwork.year].filter(Boolean).join(' · ')}</p>
               {artwork.price && <p className="mt-6 text-lg">{artwork.price}</p>}
               {artwork.status !== 'Available' && <p className="mt-6 text-stone">{artwork.status}</p>}
-              {artwork.description && <p className="mt-6 text-[15px] leading-7 text-ink/80">{artwork.description}</p>}
+              {artwork.description && <p className="mt-6 text-[15px] leading-7 text-ink">{artwork.description}</p>}
             </div>
           </li>
         ))}

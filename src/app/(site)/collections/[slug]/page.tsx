@@ -25,14 +25,14 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   const { collection, works } = data;
 
   return (
-    <div className="site-container pb-28 pt-32 sm:pt-40">
+    <div className="px-5 pb-28 pt-8 sm:px-9 sm:pt-14">
       <Link href="/collections" className="eyebrow hover:text-ink">← Collections</Link>
       <h1 className="display-xl mt-6">{collection.name}</h1>
-      <p className="mt-6 text-sm text-stone">{works.length} {works.length === 1 ? 'work' : 'works'}</p>
-      <ul className="mt-16 grid gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-3">
+      <p className="mt-4 text-sm text-stone">{works.length} {works.length === 1 ? 'work' : 'works'}</p>
+      <ul className="mt-16 grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-8 sm:gap-y-16 lg:grid-cols-4">
         {works.map((artwork, index) => (
-          <li key={artwork.id} className={index % 3 === 1 ? 'lg:mt-24' : undefined}>
-            <ArtworkCard artwork={artwork} priority={index < 3} />
+          <li key={artwork.id}>
+            <ArtworkCard artwork={artwork} eager={index < 4} />
           </li>
         ))}
       </ul>

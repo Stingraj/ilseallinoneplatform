@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { FormGuards } from './form-guards';
 
 const field =
-  'w-full border-0 border-b border-ink/25 bg-transparent px-0 py-3 text-base text-ink placeholder:text-stone/70 focus:border-ink focus:outline-none focus:ring-0';
+  'w-full border-0 border-b border-ink/40 bg-transparent px-0 py-3 text-base text-ink focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink';
 
 export function EnquiryForm({
   artwork,
@@ -24,7 +24,7 @@ export function EnquiryForm({
   if (state.status === 'success') {
     return (
       <div role="status" className="border-t border-ink/15 pt-6">
-        <p className="font-display text-2xl italic">{state.message}</p>
+        <p className="font-display text-lg">{state.message}</p>
       </div>
     );
   }
@@ -79,7 +79,7 @@ export function EnquiryForm({
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex h-12 items-center justify-center bg-ink px-8 text-[12px] font-medium uppercase tracking-[0.22em] text-paper transition hover:bg-ink/85 disabled:opacity-60"
+        className="site-button"
       >
         {pending ? 'Sending…' : artwork ? 'Enquire about this work' : 'Send message'}
       </button>

@@ -4,15 +4,19 @@ export const SITE = {
   artistName: 'Ilse Sørensen Murdock',
   description: 'Paintings and works on paper by Ilse Sørensen Murdock.',
   contactEmail: 'ilsemurdock@yahoo.com',
-  instagram: 'ilsesorensenmurdock',
+  instagram: 'ilsesmurdock',
 } as const;
 
-/** Main navigation, shared by the header and the footer. */
-export const SITE_NAV = [
+/** The two words written beside the house in the header. */
+export const HEADER_NAV = [
   { name: 'Works', href: '/artworks' },
+  { name: 'About', href: '/about' },
+];
+
+/** Quieter pages, listed in the footer. */
+export const FOOTER_NAV = [
   { name: 'Collections', href: '/collections' },
   { name: 'Exhibitions', href: '/exhibitions' },
   { name: 'Gallery Walk', href: '/gallery-walk' },
-  { name: 'About', href: '/about' },
   { name: 'Contact', href: '/contact' },
 ];

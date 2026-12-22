@@ -355,7 +355,7 @@ export default function Walkthrough({ plan, tier, reducedMotion, touch, onFatal,
             <p className="eyebrow text-paper/70">
               {region.kind === 'foyer' ? 'Gallery Walk' : `Room ${region.roomNumber} of ${plan.roomCount}`}
             </p>
-            <h1 className="mt-3 max-w-3xl font-display text-[clamp(2.4rem,7vw,6rem)] font-light leading-[0.95]">{region.title}</h1>
+            <h1 className="mt-3 max-w-3xl font-gallery text-[clamp(2.4rem,7vw,6rem)] font-light leading-[0.95]">{region.title}</h1>
             <p className="mt-4 max-w-md text-[15px] leading-6 text-paper/80">
               {region.kind === 'foyer'
                 ? plan.roomCount > 0
@@ -379,7 +379,7 @@ export default function Walkthrough({ plan, tier, reducedMotion, touch, onFatal,
           <p className="eyebrow">
             {region?.title} · {region ? region.artworkIndexes.indexOf(piece.index) + 1 : 1}/{region?.artworkIndexes.length}
           </p>
-          <h2 className="mt-2 font-display text-3xl font-light italic leading-tight">{piece.artwork.title}</h2>
+          <h2 className="mt-2 font-gallery text-3xl font-light italic leading-tight">{piece.artwork.title}</h2>
           <p className="mt-2 text-sm text-stone">{[piece.artwork.medium, piece.artwork.year].filter(Boolean).join(', ')}</p>
           {piece.artwork.dimensions && <p className="text-sm text-stone">{piece.artwork.dimensions}</p>}
           <p className="mt-3 text-sm">
@@ -434,7 +434,7 @@ export default function Walkthrough({ plan, tier, reducedMotion, touch, onFatal,
                 {galleryRegions.map((r) => (
                   <li key={r.id}>
                     <button type="button" onClick={() => go(introStopFor(plan, r.index))} className="flex w-full items-baseline justify-between gap-4 px-4 py-3 text-left hover:bg-ink hover:text-paper">
-                      <span className="font-display text-xl">{r.title}</span>
+                      <span className="font-gallery text-xl">{r.title}</span>
                       <span className="text-xs text-stone">{r.kind === 'foyer' ? 'Entrance' : r.subtitle}</span>
                     </button>
                   </li>
@@ -462,7 +462,7 @@ export default function Walkthrough({ plan, tier, reducedMotion, touch, onFatal,
       {/* loading and recovery */}
       {(!ready || lost) && (
         <div role="status" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-ink text-paper">
-          <p className="font-display text-3xl italic">{lost ? 'Restoring the gallery…' : 'Opening the gallery…'}</p>
+          <p className="font-gallery text-3xl italic">{lost ? 'Restoring the gallery…' : 'Opening the gallery…'}</p>
           <div className="h-px w-40 overflow-hidden bg-paper/20">
             <div className="h-full w-1/3 animate-pulse bg-paper" />
           </div>
@@ -474,7 +474,7 @@ export default function Walkthrough({ plan, tier, reducedMotion, touch, onFatal,
         <div role="dialog" aria-modal="true" aria-label="Controls" className="absolute inset-0 z-30 flex items-center justify-center bg-ink/80 p-4" onClick={() => setHelp(false)}>
           <div className="max-h-full w-full max-w-lg overflow-y-auto bg-paper p-6 text-ink" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between">
-              <h2 className="font-display text-3xl">Moving through the gallery</h2>
+              <h2 className="font-gallery text-3xl">Moving through the gallery</h2>
               <button type="button" onClick={() => setHelp(false)} aria-label="Close help" className="flex h-10 w-10 items-center justify-center hover:bg-ink hover:text-paper"><X className="h-4 w-4" /></button>
             </div>
             <dl className="mt-5 grid grid-cols-[auto,1fr] gap-x-6 gap-y-3 text-sm">

@@ -9,7 +9,10 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ['var(--font-inter)', 'Helvetica Neue', 'Arial', 'sans-serif'],
-        display: ['var(--font-display)', 'Georgia', 'serif'],
+        display: ['var(--font-type)', 'Courier New', 'monospace'],
+        gallery: ['var(--font-gallery)', 'Georgia', 'serif'],
+        hand: ['var(--font-hand)', 'var(--font-hand-extra)', 'Comic Sans MS', 'cursive'],
+        script: ['var(--font-script)', 'cursive'],
         studio: ['var(--font-studio)', 'var(--font-inter)', 'sans-serif'],
       },
       borderRadius: {
@@ -31,10 +34,11 @@ const config: Config = {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
-        // Public gallery (from the existing website's identity)
+        // Public gallery: white page, charcoal, and one magenta note
         ink: '#1C1B1A',
-        paper: '#F5F2EE',
-        stone: '#8A857F',
+        paper: '#FFFFFF',
+        stone: '#6F6B66',
+        magenta: '#D6009A',
         signal: '#CC0000',
         // Studio section accents
         studio: {
@@ -52,11 +56,13 @@ const config: Config = {
         'accordion-down': { from: { height: '0' }, to: { height: 'var(--radix-accordion-content-height)' } },
         'accordion-up': { from: { height: 'var(--radix-accordion-content-height)' }, to: { height: '0' } },
         'fade-up': { from: { opacity: '0', transform: 'translateY(16px)' }, to: { opacity: '1', transform: 'none' } },
+        sway: { '0%, 100%': { transform: 'rotate(-2.2deg)' }, '50%': { transform: 'rotate(2.2deg)' } },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
         'fade-up': 'fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) both',
+        sway: 'sway 6s ease-in-out infinite',
       },
     },
   },

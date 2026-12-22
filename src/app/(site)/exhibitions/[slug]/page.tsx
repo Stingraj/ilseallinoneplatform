@@ -20,7 +20,7 @@ export default async function ExhibitionPage({ params }: { params: Promise<{ slu
   const artworks = await getExhibitionArtworks(exhibition.id);
 
   return (
-    <article className="pb-28 pt-32 sm:pt-40">
+    <article className="pb-28 pt-8 sm:pt-14">
       <div className="site-container">
         <Link href="/exhibitions" className="eyebrow hover:text-ink">← Exhibitions</Link>
         <h1 className="display-xl mt-6 max-w-5xl">{exhibition.title}</h1>
@@ -34,14 +34,14 @@ export default async function ExhibitionPage({ params }: { params: Promise<{ slu
       </div>
 
       {exhibition.coverImageUrl && (
-        <div className="relative mt-16 aspect-[16/9] w-full bg-[#E9E4DD]">
-          <ArtworkImage src={exhibition.coverImageUrl} alt={exhibition.title} sizes="100vw" priority />
+        <div className="relative mt-16 aspect-[16/9] w-full">
+          <ArtworkImage src={exhibition.coverImageUrl} alt={exhibition.title} sizes="100vw" eager />
         </div>
       )}
 
       <div className="site-container mt-16 grid gap-16 lg:grid-cols-12">
         {exhibition.description && (
-          <div className="space-y-5 text-[16px] leading-8 text-ink/80 lg:col-span-6">
+          <div className="space-y-5 text-[16px] leading-8 text-ink lg:col-span-6">
             {exhibition.description.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}
           </div>
         )}
@@ -54,7 +54,7 @@ export default async function ExhibitionPage({ params }: { params: Promise<{ slu
       {artworks.length > 0 && (
         <section className="site-container mt-24 border-t border-ink/15 pt-10" aria-labelledby="works-shown">
           <h2 id="works-shown" className="display-lg mb-12">Works in the exhibition</h2>
-          <ul className="grid gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-8 lg:grid-cols-4">
             {artworks.map((artwork) => <li key={artwork.id}><ArtworkCard artwork={artwork} /></li>)}
           </ul>
         </section>

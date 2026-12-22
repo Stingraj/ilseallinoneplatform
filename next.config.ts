@@ -34,6 +34,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ['@react-pdf/renderer'],
   images: {
+    // 80 is requested by the 3D gallery (src/lib/gallery/texture-url.ts); Next refuses qualities not listed here.
+    qualities: [75, 80],
     remotePatterns: supabaseHost
       ? [{ protocol: 'https', hostname: supabaseHost, pathname: '/storage/v1/object/public/**' }]
       : [],

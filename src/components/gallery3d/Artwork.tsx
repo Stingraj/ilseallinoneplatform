@@ -22,7 +22,7 @@ function usePlaque(title: string, detail: string, enabled: boolean) {
     canvas.width = 512;
     canvas.height = 256;
     const ctx = canvas.getContext('2d')!;
-    const family = getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim() || 'Georgia, serif';
+    const family = getComputedStyle(document.documentElement).getPropertyValue('--font-gallery').trim() || 'Georgia, serif';
     const sans = getComputedStyle(document.documentElement).getPropertyValue('--font-inter').trim() || 'sans-serif';
     ctx.fillStyle = '#efe9dd';
     ctx.fillRect(0, 0, 512, 256);

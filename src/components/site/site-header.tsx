@@ -2,104 +2,64 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { SITE_NAV } from '@/lib/site/config';
+import { HEADER_NAV, SITE } from '@/lib/site/config';
 import { cn } from '@/lib/utils';
+import { EnvelopeDrawing, HouseDrawing, InstagramDrawing } from './drawings';
 
+const target =
+  'flex h-11 min-w-11 items-center justify-center transition-transform hover:-rotate-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink';
 
-export function SiteHeader({ artistName }: { artistName: string }) {
+export function SiteHeader() {
   const pathname = usePathname();
-  const overHero = pathname === '/';
-  const [scrolled, setScrolled] = useState(false);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  // Close the mobile menu after navigating.
-  const [menuPath, setMenuPath] = useState(pathname);
-  if (menuPath !== pathname) {
-    setMenuPath(pathname);
-    setOpen(false);
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-  }, [open]);
-
-  const light = overHero && !scrolled && !open;
-
   return (
-    <header
-      className={cn(
-        'fixed inset-x-0 top-0 z-50 transition-colors duration-500',
-        light ? 'text-paper' : 'bg-paper/90 text-ink backdrop-blur-md',
-        scrolled && !open && 'border-b border-ink/10'
-      )}
-    >
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:bg-paper focus:px-3 focus:py-2 focus:text-ink">
+    <header className={cn('inset-x-0 top-0 z-40 text-ink', pathname === '/' ? 'absolute' : 'sticky bg-paper/95')}>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:bg-ink focus:px-3 focus:py-2 focus:text-paper">
         Skip to content
       </a>
-      <div className="site-container flex h-16 items-center justify-between sm:h-20">
-        <Link href="/" className="font-display text-xl tracking-wide sm:text-2xl">
-          {artistName}
-        </Link>
-
-        <nav aria-label="Main" className="hidden md:block">
-          <ul className="flex items-center gap-9 text-[12px] font-medium uppercase tracking-[0.22em]">
-            {SITE_NAV.map((item) => {
+      <div className="flex h-[68px] items-center justify-between px-3 sm:px-9">
+        <nav aria-label="Main">
+          <ul className="flex items-center gap-1 sm:gap-3">
+            <li>
+              <Link href="/" aria-label={`${SITE.artistName}, home`} className={target}>
+                <HouseDrawing />
+              </Link>
+            </li>
+            {HEADER_NAV.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <li key={item.href}>
-                  <Link href={item.href} aria-current={active ? 'page' : undefined} className={cn('link-underline', active && 'after:scale-x-100')}>
-                    {item.name}
+                  <Link href={item.href} aria-current={active ? 'page' : undefined} className={cn(target, 'px-2')}>
+                    <span className="charcoal relative font-hand text-[22px] font-bold leading-none">
+                      {item.name}
+                      <svg aria-hidden viewBox="0 0 60 6" preserveAspectRatio="none" className={cn('absolute -bottom-2 left-0 h-1.5 w-full', !active && 'opacity-60')}>
+                        <path d="M1 3.500C18 2 40 2.200 59 3" fill="none" stroke="currentColor" strokeWidth={active ? 4 : 2} strokeLinecap="round" />
+                      </svg>
+                    </span>
                   </Link>
                 </li>
               );
             })}
           </ul>
         </nav>
-
-        <button
-          type="button"
-          className="relative -mr-2 h-11 w-11 md:hidden"
-          aria-expanded={open}
-          aria-controls="mobile-menu"
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <span className={cn('absolute left-2.5 right-2.5 top-[18px] h-px bg-current transition', open && 'top-1/2 rotate-45')} />
-          <span className={cn('absolute left-2.5 right-2.5 top-[26px] h-px bg-current transition', open && 'top-1/2 -rotate-45')} />
-        </button>
-      </div>
-
-      <div
-        id="mobile-menu"
-        hidden={!open}
-        className="h-[calc(100dvh-4rem)] overflow-y-auto bg-paper px-5 pb-10 pt-6 text-ink md:hidden"
-      >
-        <nav aria-label="Mobile">
-          <ul className="space-y-2">
-            {SITE_NAV.map((item) => (
-              <li key={item.href}>
-                <Link href={item.href} className="block py-2 font-display text-5xl font-light">
-                  {item.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <ul className="flex items-center gap-1 sm:gap-3">
+          <li>
+            <a
+              href={`https://instagram.com/${SITE.instagram}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${SITE.instagram} on Instagram (opens in a new tab)`}
+              className={cn(target, 'gap-1.5')}
+            >
+              <InstagramDrawing className="h-6 w-6" />
+              <span className="charcoal hidden font-hand text-[20px] font-bold leading-none sm:inline">{SITE.instagram}</span>
+            </a>
+          </li>
+          <li>
+            <Link href="/contact" aria-label="Write to the studio" aria-current={pathname === '/contact' ? 'page' : undefined} className={target}>
+              <EnvelopeDrawing />
+            </Link>
+          </li>
+        </ul>
       </div>
     </header>
   );
