@@ -64,3 +64,6 @@ export function sameText(a: string, b: string): boolean {
 }
 /** Visitors' addresses are only ever stored as a keyed hash. */
 export const hashAddress = (ip: string | null) => (ip ? createHmac('sha256', key('ip')).update(ip).digest('hex').slice(0, 32) : null);
+
+/** The x-marketing-signature header of a webhook. */
+export const signWebhook = (secret: string, body: string, time = Math.floor(Date.now() / 1000)) => `t=${time},v1=${hmacHex(secret, `${time}.${body}`)}`;

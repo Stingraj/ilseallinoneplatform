@@ -119,3 +119,13 @@ export async function readBody(request: Request): Promise<Record<string, string>
   for (const key of new Set(data.keys())) out[key] = data.getAll(key).filter((v): v is string => typeof v === 'string').join(', ');
   return out;
 }
+
+/** The newsletter form of the artist's website: records the consent, and asks to confirm the address when the studio wants that. */
+export async function joinStudioNewsletter(email: string, wording: string): Promise<string | null> {
+  const workspace = await must<Workspace | null>(service().from('mk_workspaces').select('*').eq('is_studio', true).maybeSingle());
+  if (!workspace) return null;
+  const result = await rpc<{ id: string; status: string }>('mk_subscribe', { ws: workspace.id, p: { email, consent: true, double: Boolean(workspace.settings.double_opt_in), source: 'website newsletter', wording } });
+  if (result.status === 'pending') await sendConfirmation(workspace, { id: result.id, email: email.toLowerCase() }, null);
+  kick();
+  return result.status;
+}

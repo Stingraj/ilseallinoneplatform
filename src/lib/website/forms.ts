@@ -8,3 +8,6 @@ export interface FormState {
 }
 
 export const initialFormState: FormState = { status: 'idle', message: '' };
+
+/** What people agree to when they tick the newsletter box. Kept with their consent, so it can be shown later. */
+export const NEWSLETTER_WORDING = 'I would like to receive news about new works and exhibitions, and can unsubscribe at any time.';

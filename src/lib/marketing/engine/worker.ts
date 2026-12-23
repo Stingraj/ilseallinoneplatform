@@ -3,7 +3,7 @@ import { connectionFor } from '../connections.ts';
 import { inParallel, must, rpc, service } from '../db.ts';
 import { syncMetaAudience, publishPost } from '../providers/social.ts';
 import { newItems, nextLocal, nextRssRun, parseFeed, zoneOrUtc } from '../rss.ts';
-import { hmacHex, sha256, unseal } from '../tokens.ts';
+import { sha256, signWebhook, unseal } from '../tokens.ts';
 import { safeFetch } from '../url-guard.ts';
 import type { Automation, Campaign, Contact, Message, RssSettings, RuleGroup, Run, Step, Workspace } from '../types.ts';
 import { contactValues, mergeTags } from '../merge.ts';
@@ -146,7 +146,6 @@ export function publicContact(c: Contact | undefined | null) {
 }
 
 const WEBHOOK_RETRY = [1, 5, 30, 120, 720];
-export const signWebhook = (secret: string, body: string, time = Math.floor(Date.now() / 1000)) => `t=${time},v1=${hmacHex(secret, `${time}.${body}`)}`;
 
 async function deliverWebhooks(): Promise<number> {
   const due = await rpc<{ id: string; webhook_id: string; event: string; body: unknown; attempts: number }[]>('mk_claim_deliveries', { n: 50 });
