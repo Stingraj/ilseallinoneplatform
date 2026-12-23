@@ -66,6 +66,14 @@ Rollback: `supabase/rollback/20261223000000_marketing.down.sql` removes everythi
 
 Rollback: `supabase/rollback/20261223000300_private_artist_profile.down.sql`.
 
+## 20261223000400: two-step sign-in
+
+**Not applied.** Needs the three marketing files, not `…000300`. It replaces `is_studio_owner()`, `mk_role()` and `mk_can()`, the three functions behind every access rule, and the read rule of `mk_members`. For people who use two-step sign-in, they now answer "no" until the code was entered. For everyone else nothing changes. One new table, `recovery_codes`, holds one hashed recovery code per person and can only be reached by the server.
+
+Cost: reading 20,000 contacts took 0.14 seconds instead of 0.09 on a local copy.
+
+Rollback: `supabase/rollback/20261223000400_two_step_sign_in.down.sql`, before the marketing rollback.
+
 ## Known items to check against the live database
 
 - Live policy names may differ from the migration history; `drop policy if exists` covers renamed ones, but run `get_advisors` / list policies on staging before production.

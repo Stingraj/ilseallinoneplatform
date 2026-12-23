@@ -21,7 +21,7 @@ export async function ok<T = Record<string, unknown>,>(query: PromiseLike<{ data
 export const add = <T = { id: string },>(table: string, row: Record<string, unknown>) => ok<T>(db.from(table).insert(row).select().single());
 export const get = <T = Record<string, unknown>,>(table: string, id: string, columns = '*') => ok<T>(db.from(table).select(columns).eq('id', id).single());
 
-export interface Customer { workspace: string; slug: string; client: SupabaseClient; email: string }
+export interface Customer { workspace: string; slug: string; client: SupabaseClient; email: string; password: string }
 /** A new workspace with a signed-in owner, a proven sending domain and email delivery to the local catcher. */
 export async function customer(name: string): Promise<Customer> {
   const email = `${name}-${RUN}@example.org`;
@@ -36,7 +36,7 @@ export async function customer(name: string): Promise<Customer> {
   const client = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, quiet);
   const signedIn = await client.auth.signInWithPassword({ email, password });
   if (signedIn.error) throw signedIn.error;
-  return { workspace, slug, client, email };
+  return { workspace, slug, client, email, password };
 }
 export const connect = (workspace: string, slot: string, kind: string, secrets: Record<string, string>, config: Record<string, string> = {}) =>
   ok(db.from('mk_connections').upsert({ workspace_id: workspace, provider: slot, status: 'connected', config: { kind, ...config }, secret_enc: seal(secrets) }, { onConflict: 'workspace_id,provider' }).select());

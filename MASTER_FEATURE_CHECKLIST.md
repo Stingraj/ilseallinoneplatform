@@ -144,7 +144,8 @@ The marketing platform inside the studio (`/studio/marketing`), measured against
 | Security review by a second pair of eyes | Done: 14 findings, all fixed. See `SECURITY_AUDIT.md` |
 | Audit log | Tested |
 | Backups | A workspace can download its data (tested). Database backups are Supabase's and must be switched on there |
-| Two-step sign-in, single sign-on | **Not built** |
+| Two-step sign-in with an authenticator app, recovery code included; also enforced by the database | Tested |
+| Single sign-on | **Not built** |
 
 ## Mailchimp features that are not here
 

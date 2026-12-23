@@ -26,18 +26,20 @@ In the Supabase project of the archive:
    4. `supabase/migrations/20261223000000_marketing_tables.sql`
    5. `supabase/migrations/20261223000100_marketing_functions.sql`
    6. `supabase/migrations/20261223000200_marketing_security.sql`
-   7. `supabase/migrations/20261223000300_private_artist_profile.sql`, as soon as the old portfolio site is no longer used. It hides the artist's private contact details, which are public until then
+   7. `supabase/migrations/20261223000400_two_step_sign_in.sql`
+   8. Later, as soon as the old portfolio site is no longer used: `supabase/migrations/20261223000300_private_artist_profile.sql`. It hides the artist's private contact details, which are public until then
 
 3. Run **Advisors → Security** and look at anything new.
 
 4. Under **Authentication**, check that:
    - **Confirm email** is on. This matters: without it, anyone can register with an address that is not theirs
    - the owner's account exists
+   - authenticator apps (TOTP) are on under **Multi-Factor**. They are on by default. Two-step sign-in needs them
    - `https://<your address>/auth/callback` is one of the allowed redirect addresses
    - new accounts are allowed, if you want to invite people who have no account yet
    - your own SMTP server is set, if you want to invite people. Supabase's built-in email only reaches members of your Supabase team
 
-Better still, try it on a Supabase branch first. To undo: `supabase/rollback/20261223000000_marketing.down.sql`.
+Better still, try it on a Supabase branch first. To undo: `supabase/rollback/20261223000400_two_step_sign_in.down.sql`, then `supabase/rollback/20261223000000_marketing.down.sql`.
 
 ## 2. Settings in Vercel
 
@@ -59,6 +61,12 @@ openssl rand -base64 48
 ```
 
 If you lose or change `MARKETING_SECRET`, unsubscribe links in emails already sent stop working and every service has to be connected again.
+
+### Two-step sign-in
+
+Everyone turns it on for themselves, under **Your account** at the bottom of the studio menu. The owner should do that first. Save the recovery code away from the phone.
+
+If someone has lost both the phone and the recovery code: Supabase → **Authentication → Users**, open the person and remove their multi-factor factors. Be sure that it is really them who asks. They can then sign in with their password and set it up again.
 
 ## 3. The schedule
 

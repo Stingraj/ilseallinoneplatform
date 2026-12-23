@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { isStudioOwner } from '@/lib/auth/owner';
+import { signedIn } from '@/lib/auth/two-step';
 import { createClient } from '@/lib/supabase/server';
 import { AuthProvider } from '@/components/auth/auth-provider';
 import { StudioShell } from '@/components/studio/studio-shell';
@@ -12,10 +13,10 @@ export const metadata: Metadata = {
 
 // Access is enforced in src/proxy.ts (owner-only, except the marketing area) and again inside every action and route.
 export default async function StudioLayout({ children }: { children: React.ReactNode }) {
-  const { data } = await (await createClient()).auth.getUser();
+  const { user } = await signedIn(await createClient());
   return (
     <AuthProvider>
-      <StudioShell owner={isStudioOwner(data.user)}>{children}</StudioShell>
+      <StudioShell owner={isStudioOwner(user)}>{children}</StudioShell>
       <Toaster position="bottom-right" />
     </AuthProvider>
   );

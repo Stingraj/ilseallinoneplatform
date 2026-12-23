@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type CSSProperties } from 'react';
-import { ExternalLink, LogOut, Menu, Plus } from 'lucide-react';
+import { ExternalLink, KeyRound, LogOut, Menu, Plus } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -85,6 +85,9 @@ function StudioNav({ owner, onNavigate }: { owner: boolean; onNavigate?: () => v
             <ExternalLink className="h-4 w-4" aria-hidden /> View website
           </Link>
         )}
+        <Link href="/studio/account" onClick={onNavigate} aria-current={pathname === '/studio/account' ? 'page' : undefined} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900">
+          <KeyRound className="h-4 w-4 shrink-0" aria-hidden /> Your account
+        </Link>
         {user?.email && <p className="truncate px-2 text-xs text-slate-400">{user.email}</p>}
         <Button variant="ghost" size="sm" onClick={signOut} className="w-full justify-start text-slate-600">
           <LogOut className="mr-2 h-4 w-4" aria-hidden /> Sign out
@@ -98,7 +101,7 @@ export function StudioShell({ children, owner = true }: { children: React.ReactN
   const pathname = usePathname();
   const section = findSection(pathname);
   const subLink = section.links?.find((link) => link.href === pathname || (link.href !== section.href && pathname.startsWith(`${link.href}/`)));
-  const marketing = section.key === 'marketing';
+  const marketing = section.key === 'marketing' || !owner;
   const [open, setOpen] = useState(false);
 
   return (

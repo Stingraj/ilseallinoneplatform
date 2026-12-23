@@ -2,14 +2,12 @@ import 'server-only';
 
 import { createClient } from '@/lib/supabase/server';
 import { isStudioOwner } from '@/lib/auth/owner';
+import { signedIn } from '@/lib/auth/two-step';
 
 /** Session-checked Supabase client for dashboard server actions and routes. Only the studio owner gets one. */
 export async function getOwnerClient() {
   const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { user, error } = await signedIn(supabase);
 
   if (error) {
     return { client: null, user: null, error: `Unable to verify your Supabase session: ${error.message}` } as const;

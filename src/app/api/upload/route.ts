@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { isStudioOwner } from '@/lib/auth/owner';
+import { signedIn } from '@/lib/auth/two-step';
 
 const ALLOWED_BUCKETS = new Set(['artist-profile']);
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -13,10 +14,7 @@ function sanitizePathSegment(value: string) {
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const { user, error: authError } = await signedIn(supabase);
 
     if (authError) {
       return NextResponse.json(

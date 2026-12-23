@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { safeNext } from '@/lib/auth/next-page';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,11 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import Link from 'next/link';
 
-/** Where to go after signing in. Only pages of the studio, invitations, and requests of apps for access are accepted, so a crafted link cannot send people elsewhere. */
-function nextPage(): string {
-  const next = new URLSearchParams(window.location.search).get('next') ?? '';
-  return /^\/studio(\/[\w\-/]*)?(\?[\w=&-]*)?$/.test(next) || /^\/oauth\/authorize\?[\w=&%.~+*-]*$/.test(next) || /^\/join\/[\w-]{20,100}$/.test(next) ? next : '/studio';
-}
+const nextPage = () => safeNext(new URLSearchParams(window.location.search).get('next'));
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');

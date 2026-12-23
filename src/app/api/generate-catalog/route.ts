@@ -4,6 +4,7 @@ import { renderToBuffer } from '@react-pdf/renderer';
 import { ArtistCatalogPDF, CatalogTablePDF } from '@/lib/pdf-templates';
 import { createClient } from '@/lib/supabase/server';
 import { isStudioOwner } from '@/lib/auth/owner';
+import { signedIn } from '@/lib/auth/two-step';
 import { ArtistProfileRow, Artwork, Sale } from '@/lib/types/database';
 
 async function fetchImageAsBase64(url: string) {
@@ -85,9 +86,7 @@ async function loadArtistProfile(supabase: Awaited<ReturnType<typeof createClien
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { user } = await signedIn(supabase);
 
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

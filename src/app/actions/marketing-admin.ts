@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { signedIn } from '@/lib/auth/two-step';
 import { createClient } from '@/lib/supabase/server';
 import { SCOPES } from '@/lib/marketing/api';
 import { emailsLeft, type Allowance } from '@/lib/marketing/campaigns';
@@ -147,7 +148,7 @@ export async function acceptInvite(token: string): Promise<Result> {
     if (!(await under(`accept:${sha256(token).slice(0, 20)}`, 10))) return { ok: false, error: 'Too many attempts. Wait a minute.' };
     const invite = await openInvite(token);
     if (!invite) return { ok: false, error: EXPIRED };
-    const { data: { user } } = await (await createClient()).auth.getUser();
+    const { user } = await signedIn(await createClient());
     if (!user) return { ok: false, error: 'Sign in first.' };
     if (user.email?.toLowerCase() !== invite.email) return { ok: false, error: `This invitation is for ${invite.email}. Sign out first, or ask for one for your own address.` };
     await must(service().from('mk_members').upsert({ workspace_id: invite.workspace_id, user_id: user.id, email: invite.email, role: invite.role }, { onConflict: 'workspace_id,user_id', ignoreDuplicates: true }).select('user_id'));
