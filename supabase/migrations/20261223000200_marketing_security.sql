@@ -77,8 +77,9 @@ create function public.mk_campaign_guard() returns trigger language plpgsql as $
 begin
   if current_user = 'authenticated' then
     if tg_op = 'INSERT' and new.status <> 'draft' then raise exception 'New campaigns start as drafts' using errcode = '42501'; end if;
-    if tg_op = 'UPDATE' and (new.status, new.recipient_count, new.started_at, new.finished_at) is distinct from (old.status, old.recipient_count, old.started_at, old.finished_at) then raise exception 'Use the send, pause and cancel actions' using errcode = '42501'; end if;
-    if tg_op = 'UPDATE' and old.status <> 'draft' and (new.design, new.html, new.subject, new.audience, new.body, new.ab) is distinct from (old.design, old.html, old.subject, old.audience, old.body, old.ab) then raise exception 'Only drafts can be edited' using errcode = '42501'; end if;
+    if tg_op = 'UPDATE' and new.status is distinct from old.status then raise exception 'Use the send, pause and cancel actions' using errcode = '42501'; end if;
+    -- once it has left the draft stage only its name, folder and place in the public archive may change
+    if tg_op = 'UPDATE' and old.status <> 'draft' and to_jsonb(new) - '{name,archived_at,show_in_archive,updated_at}'::text[] is distinct from to_jsonb(old) - '{name,archived_at,show_in_archive,updated_at}'::text[] then raise exception 'Only drafts can be edited' using errcode = '42501'; end if;
   end if;
   return new;
 end;
@@ -96,6 +97,23 @@ begin
 end;
 $$;
 create trigger mk_automation_guard before insert or update on public.mk_automations for each row execute function public.mk_automation_guard();
+
+-- Opting out is the reader's decision: nobody in the workspace can take it back for them. Signing up again goes through
+-- mk_subscribe, which records the new consent. The link to the artist's collectors belongs to the engine.
+create function public.mk_contact_guard() returns trigger language plpgsql as $$
+begin
+  if current_user = 'authenticated' then
+    if new.studio_contact_id is distinct from (case when tg_op = 'UPDATE' then old.studio_contact_id end) then raise exception 'This link is managed by the studio' using errcode = '42501'; end if;
+    if tg_op = 'UPDATE' and ((old.status in ('unsubscribed', 'cleaned') and new.status in ('subscribed', 'pending'))
+      or (old.sms_status = 'unsubscribed' and new.sms_status = 'subscribed') or (old.whatsapp_status = 'unsubscribed' and new.whatsapp_status = 'subscribed')) then
+      raise exception 'People who opted out have to sign up again themselves' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+create trigger mk_contact_guard before insert or update on public.mk_contacts for each row execute function public.mk_contact_guard();
+revoke insert, update, delete, truncate on public.mk_suppressions from authenticated;
 
 -- A row can never be moved to another workspace, not even by someone who belongs to both.
 create function public.mk_fixed_workspace() returns trigger language plpgsql as $$
@@ -140,6 +158,11 @@ begin
 end;
 $$;
 -- mk_allowance is SECURITY DEFINER, so it is called through the server only (never granted to authenticated).
+
+-- Customers get accounts from here on, so the archive's old "any signed-in user" rules on the artist's profile have to be gone.
+drop policy if exists "artist_profile_insert" on public.artist_profile;
+drop policy if exists "artist_profile_update" on public.artist_profile;
+drop policy if exists "artist_profile_delete" on public.artist_profile;
 
 -- Merging and erasing touch engine-owned rows, so they run with elevated rights after checking the role themselves.
 create function public.mk_merge(p_keep uuid, p_drop uuid) returns void language plpgsql security definer set search_path = public as $$

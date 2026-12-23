@@ -12,7 +12,12 @@ import type { FormField, MkForm, Workspace } from './types';
 
 export const ipOf = (request: Request) => request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? null;
 export const countryOf = (request: Request) => { const c = request.headers.get('x-vercel-ip-country'); return c && /^[A-Z]{2}$/.test(c) ? c : undefined; };
-export const under = (bucket: string, limit: number) => rpc<boolean>('mk_hit', { p_bucket: bucket, p_limit: limit });
+/** True while fewer than `limit` calls came in for this bucket, in a window of `minutes`. */
+export const under = (bucket: string, limit: number, minutes = 1) => rpc<boolean>('mk_hit', { p_bucket: bucket, p_limit: limit, p_minutes: minutes });
+/** The same for the artist's public website, which also has to work before the marketing tables exist. */
+export async function underOnSite(bucket: string, limit: number, minutes = 1): Promise<boolean> {
+  try { return await under(bucket, limit, minutes); } catch { return true; }
+}
 
 /** Lets the worker continue after the visitor already has their answer. */
 export function kick() {

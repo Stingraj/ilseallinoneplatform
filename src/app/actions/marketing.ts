@@ -185,7 +185,11 @@ export async function sendTest(to: string, channel: 'email' | 'sms' | 'whatsapp'
   return act('editor', async (m) => {
     const addresses = to.split(/[\s,;]+/).filter(Boolean).slice(0, 5).map((x) => x.toLowerCase());
     if (!addresses.length || (channel === 'email' && addresses.some((x) => !z.email().safeParse(x).success))) throw new Refused('Enter an email address.');
-    if (!(await under(`test:${m.workspace.id}`, 20))) throw new Refused('That is a lot of tests. Wait a minute and try again.');
+    if (m.workspace.status !== 'active') throw new Refused(`This workspace is ${m.workspace.status}.`);
+    if (!(await under(`test:${m.workspace.id}`, 20)) || !(await under(`test-day:${m.workspace.id}`, 200, 1440))) throw new Refused('That is a lot of tests. Wait a while and try again.');
+    // Tests are free, so they are for the team. A few may go to somebody else, for example a client who wants to see the draft.
+    const team = new Set((await must<{ email: string }[]>(service().from('mk_members').select('email').eq('workspace_id', m.workspace.id))).map((x) => x.email.toLowerCase()));
+    for (const address of addresses) if (!team.has(address) && !(await under(`test-out:${m.workspace.id}`, 25, 1440))) throw new Refused('Today’s 25 tests to people outside your team are used up. Send it to a team member, or use a real campaign.');
     const { content, contact } = await previewParts(m, input);
     const notes: string[] = [];
     for (const address of addresses) {
@@ -212,7 +216,7 @@ export async function setJourney(id: string, status: 'active' | 'paused'): Promi
       if (problems.length) throw new Refused(problems[0].text);
       if (flatten(journey.steps).some((s) => s.type === 'email') && !m.workspace.postal_address?.trim()) throw new Refused('Add your postal address under Settings: every marketing email must show it.');
     }
-    await must(service().from('mk_automations').update({ status, updated_at: new Date().toISOString() }).eq('id', id).select('id'));
+    await must(service().from('mk_automations').update({ status, error: null, updated_at: new Date().toISOString() }).eq('id', id).select('id'));
     await audit(m, status === 'active' ? 'Switched on a journey' : 'Paused a journey', journey.name);
     kick();
     refresh();

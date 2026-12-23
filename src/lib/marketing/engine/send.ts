@@ -3,7 +3,7 @@ import { inParallel, must, rpc, service, siteUrl } from '../db.ts';
 import { ProviderError } from '../http.ts';
 import { sendEmail, type Dkim } from '../providers/email.ts';
 import { sendPush, sendSms, sendWhatsApp } from '../providers/messaging.ts';
-import { sign, unseal } from '../tokens.ts';
+import { sha256, sign, unseal } from '../tokens.ts';
 import type { Automation, Campaign, Contact, Message, Workspace } from '../types.ts';
 import { findStep } from './automation.ts';
 import { campaignContent, compose, payloadContent, stepContent, type Content } from './compose.ts';
@@ -21,10 +21,12 @@ export class Batch {
   campaign = (id: string) => this.once(`c:${id}`, () => must<Campaign>(service().from('mk_campaigns').select('*').eq('id', id).single()));
   automation = (id: string) => this.once(`a:${id}`, () => must<Automation>(service().from('mk_automations').select('*').eq('id', id).single()));
   connection = (workspace: string, slot: string): Promise<Connection | null> => this.once(`k:${workspace}:${slot}`, () => connectionFor(workspace, slot));
-  dkim = (workspace: string, host: string): Promise<Dkim | null> => this.once(`d:${workspace}:${host}`, async () => {
+  /** The proven sending domain, with its signing key when it has one. Null when this workspace never proved that the domain is theirs. */
+  domain = (workspace: string, host: string): Promise<{ dkim: Dkim | null } | null> => this.once(`d:${workspace}:${host}`, async () => {
     const row = await must<{ dkim_selector: string | null; dkim_private_enc: string | null } | null>(service().from('mk_domains').select('dkim_selector, dkim_private_enc').eq('workspace_id', workspace).eq('hostname', host).eq('kind', 'sending').eq('status', 'verified').maybeSingle());
-    const privateKey = unseal<string>(row?.dkim_private_enc);
-    return row?.dkim_selector && privateKey ? { domain: host, selector: row.dkim_selector, privateKey } : null;
+    if (!row) return null;
+    const privateKey = unseal<string>(row.dkim_private_enc);
+    return { dkim: row.dkim_selector && privateKey ? { domain: host, selector: row.dkim_selector, privateKey } : null };
   });
 }
 
@@ -45,7 +47,6 @@ export async function contentOf(message: Message, workspace: Workspace, contact:
 
 /** Things may have changed between queueing and sending: people unsubscribe, get cleaned, or are erased. */
 async function refusal(message: Message, contact: Contact | null): Promise<string | null> {
-  if (message.kind === 'test') return null;
   if (message.kind === 'marketing') {
     if (!contact) return 'The contact no longer exists';
     if (message.channel === 'email' && contact.status !== 'subscribed') return 'No longer subscribed';
@@ -53,13 +54,14 @@ async function refusal(message: Message, contact: Contact | null): Promise<strin
     if (message.channel === 'whatsapp' && contact.whatsapp_status !== 'subscribed') return 'No permission for WhatsApp';
   }
   if (message.channel === 'push') return null;
-  // Someone who unsubscribed still gets receipts; a dead or complaining address gets nothing.
+  // Someone who unsubscribed still gets receipts; a dead or complaining address gets nothing, not even a test.
   let query = service().from('mk_suppressions').select('id').eq('workspace_id', message.workspace_id).eq('channel', message.channel).eq('address', message.address);
-  if (message.kind === 'transactional') query = query.in('reason', ['bounce', 'complaint']);
+  if (message.kind !== 'marketing') query = query.in('reason', ['bounce', 'complaint']);
   return (await must<unknown[]>(query.limit(1))).length ? 'On the do-not-contact list' : null;
 }
 
 async function transmit(message: Message, contact: Contact | null, workspace: Workspace, batch: Batch): Promise<{ provider: string; id: string }> {
+  if (workspace.status !== 'active') throw new ProviderError(`This workspace is ${workspace.status}.`, { permanent: true });
   const content = await contentOf(message, workspace, contact, batch);
   const run = message.run_id ? await must<{ context: Record<string, unknown> } | null>(service().from('mk_runs').select('context').eq('id', message.run_id).maybeSingle()) : null;
   const ready = await compose({ workspace, content, contact, message, context: run?.context, data: message.payload?.data });
@@ -96,8 +98,11 @@ async function transmit(message: Message, contact: Contact | null, workspace: Wo
   const marketing = message.kind !== 'transactional';
   const headers: Record<string, string> = { 'X-Entity-Ref-ID': message.id, 'Feedback-ID': `${(message.campaign_id ?? message.automation_id ?? 'direct').slice(0, 8)}:${workspace.slug}:${message.kind}:mk` };
   if (marketing) Object.assign(headers, { 'List-Unsubscribe': `<${ready.unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click', 'List-ID': `<${workspace.slug}.${content.from_email.split('@')[1]}>` });
-  const dkim = connection.id === 'smtp' ? await batch.dkim(workspace.id, content.from_email.split('@')[1].toLowerCase()) : null;
-  const sent = await sendEmail(connection.id, connection.credentials, { id: message.id, from: { name: content.from_name, email: content.from_email }, to: message.address, replyTo: content.reply_to || undefined, subject: (message.kind === 'test' ? '[Test] ' : '') + (ready.subject || workspace.name), html: ready.html, text: ready.text, headers }, dkim);
+  // Checked here and not only when a campaign starts: tests, journeys, receipts and the API send too, some of them through the operator's shared email service.
+  const host = content.from_email.split('@')[1].toLowerCase();
+  const domain = connection.id === 'test' ? null : await batch.domain(workspace.id, host);
+  if (connection.id !== 'test' && !domain) throw new ProviderError(`Prove that ${host} is yours under Settings, Domains, before sending from it.`, { permanent: true });
+  const sent = await sendEmail(connection.id, connection.credentials, { id: message.id, from: { name: content.from_name, email: content.from_email }, to: message.address, replyTo: content.reply_to || undefined, subject: (message.kind === 'test' ? '[Test] ' : '') + (ready.subject || workspace.name), html: ready.html, text: ready.text, headers }, connection.id === 'smtp' ? domain?.dkim : null);
   return { provider: connection.id, id: sent.id };
 }
 
@@ -161,6 +166,8 @@ export async function deliverNow(id: string): Promise<{ status: string; error: s
 export const confirmLink = (contactId: string, formId: string | null) => `${siteUrl()}/e/d/${sign('d', [contactId, formId ?? ''])}`;
 /** The double opt-in email. It is transactional: the person asked for it a moment ago. */
 export async function sendConfirmation(workspace: Workspace, contact: { id: string; email: string }, formId: string | null): Promise<void> {
+  // Anyone can type somebody else's address into a form, again and again. That person gets two of these an hour at most.
+  if (!(await rpc<boolean>('mk_hit', { p_bucket: `confirm:${sha256(`${workspace.id} ${contact.email}`).slice(0, 32)}`, p_limit: 2, p_minutes: 60 }))) return;
   const url = confirmLink(contact.id, formId);
   await queueMessage({ workspaceId: workspace.id, contactId: contact.id, to: contact.email, kind: 'transactional', payload: { subject: `Please confirm your subscription to ${workspace.name}`, design: { theme: workspace.brand as never, blocks: [
     { id: 'h', type: 'heading', props: { text: 'One more step', level: 1 } },

@@ -328,6 +328,7 @@ create table public.mk_automations (
   steps jsonb not null default '[]',
   reentry text not null default 'once' check (reentry in ('once', 'after_exit', 'always')),
   exit_rules jsonb,                            -- leave the journey as soon as the contact matches
+  error text,                                  -- why the engine paused it
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -415,6 +416,7 @@ create table public.mk_events (                -- activity timeline and outbox: 
   campaign_id uuid references public.mk_campaigns (id) on delete set null,
   data jsonb not null default '{}',
   processed boolean not null default false,
+  locked_until timestamptz,                    -- a worker is busy with it; after this moment another one may take over
   created_at timestamptz not null default now()
 );
 create index mk_events_outbox_idx on public.mk_events (id) where not processed;
@@ -426,7 +428,7 @@ create index mk_events_campaign_idx on public.mk_events (campaign_id, type) wher
 create table public.mk_domains (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references public.mk_workspaces (id) on delete cascade,
-  hostname text not null unique check (hostname = lower(hostname)),
+  hostname text not null check (hostname = lower(hostname)),
   kind text not null check (kind in ('sending', 'web')),
   status text not null default 'pending' check (status in ('pending', 'verified', 'failed')),
   verify_token text not null default encode(gen_random_bytes(12), 'hex'),
@@ -435,14 +437,17 @@ create table public.mk_domains (
   dkim_private_enc text,
   checks jsonb not null default '{}',
   checked_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (workspace_id, hostname, kind)
 );
+-- Anyone can type a name; only one workspace can have proven it. A name without proof never blocks its real owner.
+create unique index mk_domains_proven on public.mk_domains (hostname, kind) where status = 'verified';
 
 create table public.mk_forms (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references public.mk_workspaces (id) on delete cascade,
   name text not null default 'Untitled form',
-  slug text not null unique default encode(gen_random_bytes(6), 'hex'),
+  slug text not null unique default encode(gen_random_bytes(6), 'hex') check (slug ~ '^[a-z0-9-]{4,60}$'),
   kind text not null default 'embedded' check (kind in ('embedded', 'popup', 'survey')),
   status text not null default 'draft' check (status in ('draft', 'live')),
   fields jsonb not null default '[]',
@@ -632,7 +637,7 @@ create table public.mk_api_keys (
   revoked_at timestamptz,
   created_at timestamptz not null default now()
 );
-create table public.mk_api_hits (              -- fixed one-minute windows for rate limiting
+create table public.mk_api_hits (              -- fixed windows for rate limiting, one minute unless asked otherwise
   bucket text not null,
   minute timestamptz not null,
   hits integer not null default 0,

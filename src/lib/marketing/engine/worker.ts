@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { connectionFor } from '../connections.ts';
-import { inParallel, must, rpc, service } from '../db.ts';
+import { inParallel, must, rpc, service, lasting } from '../db.ts';
 import { syncMetaAudience, publishPost } from '../providers/social.ts';
 import { newItems, nextLocal, nextRssRun, parseFeed, zoneOrUtc } from '../rss.ts';
 import { sha256, signWebhook, unseal } from '../tokens.ts';
@@ -14,65 +14,85 @@ import { Batch, deliverAll, queueMessage } from './send.ts';
  * One turn of the background worker. Everything it picks up is locked in the database ("skip locked"), so several
  * workers can run at once and a crashed one is taken over after five minutes.
  */
-export interface TickReport { events: number; runs: number; campaigns: number; sent: number; failed: number; webhooks: number; posts: number; errors: string[]; ms: number }
+export interface TickReport { events: number; runs: number; campaigns: number; sent: number; failed: number; webhooks: number; posts: number; /** The engine itself failed at something. */ errors: string[]; /** Something of one customer is broken; everyone else was served. */ problems: string[]; ms: number }
 
 interface EventRow extends JourneyEvent { id: number; workspace_id: string; contact_id: string | null; message_id: string | null; created_at: string; data: Record<string, unknown> }
 
+type Each = (name: string, id: string, work: () => Promise<void>, failed?: (reason: string) => PromiseLike<unknown>) => Promise<void>;
+
 export async function tick(budgetMs = 45_000): Promise<TickReport> {
   const started = Date.now();
-  const report: TickReport = { events: 0, runs: 0, campaigns: 0, sent: 0, failed: 0, webhooks: 0, posts: 0, errors: [], ms: 0 };
+  const report: TickReport = { events: 0, runs: 0, campaigns: 0, sent: 0, failed: 0, webhooks: 0, posts: 0, errors: [], problems: [], ms: 0 };
   const left = () => budgetMs - (Date.now() - started);
   const guard = async (name: string, work: () => Promise<void>) => {
     try { await work(); } catch (error) { report.errors.push(`${name}: ${error instanceof Error ? error.message : String(error)}`.slice(0, 300)); }
   };
 
-  await guard('campaigns', async () => { report.campaigns += await startDueCampaigns(); });
-  await guard('feeds', async () => { report.campaigns += await runFeeds(); });
+  /** One row of one customer going wrong is noted, and the work goes on with the next row. */
+  const each: Each = async (name, id, work, failed) => {
+    try { await work(); } catch (error) {
+      const text = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+      // Out of reach is our problem; data that can never work is the customer's.
+      (lasting(error) ? report.problems : report.errors).push(`${name} ${id}: ${text}`);
+      if (failed && lasting(error)) try { await failed(text); } catch { /* it is in the report already */ }
+    }
+  };
+
+  await guard('campaigns', async () => { report.campaigns += await startDueCampaigns(each); });
+  await guard('feeds', async () => { report.campaigns += await runFeeds(each); });
   await guard('triggers', async () => { await rpc('mk_sweep_triggers'); });
 
   for (let busy = true; busy && left() > 3000;) {
     busy = false;
-    await guard('events', async () => { const n = await processEvents(); report.events += n; busy ||= n > 0; });
+    await guard('events', async () => { const n = await processEvents(each); report.events += n; busy ||= n > 0; });
     await guard('journeys', async () => { const n = await processRuns(); report.runs += n; busy ||= n > 0; });
-    await guard('messages', async () => { const r = await sendDue(left); report.sent += r.sent; report.failed += r.failed; busy ||= r.sent > 0; });
+    await guard('messages', async () => { const r = await sendDue(left, each); report.sent += r.sent; report.failed += r.failed; busy ||= r.sent > 0; });
     await guard('webhooks', async () => { const n = await deliverWebhooks(); report.webhooks += n; busy ||= n > 0; });
-    if (report.errors.length > 10) break;
+    if (report.errors.length + report.problems.length > 200) break;
   }
   await guard('finish', async () => { await rpc('mk_finish_campaigns'); });
   await guard('social', async () => { report.posts = await publishDuePosts(); });
-  await guard('upkeep', async () => { if (left() > 5000) await upkeep(); });
+  await guard('upkeep', async () => { if (left() > 5000) await upkeep(each); });
 
   report.ms = Date.now() - started;
+  report.errors = report.errors.slice(0, 50);
+  report.problems = report.problems.slice(0, 50);
   await service().from('mk_heartbeat').upsert({ id: 'worker', ran_at: new Date().toISOString(), detail: report });
   if (report.errors.length) console.error('Marketing worker', report.errors);
+  if (report.problems.length) console.warn('Marketing worker, problems of single customers', report.problems);
   return report;
 }
 
 /* ── Campaigns ──────────────────────────────────────────────────────────────────────────────────────── */
 
-async function startDueCampaigns(): Promise<number> {
+async function startDueCampaigns(each: Each): Promise<number> {
   const now = new Date().toISOString();
   const due = await must<{ id: string; status: string }[]>(service().from('mk_campaigns').select('id, status').in('status', ['scheduled', 'testing']).neq('kind', 'rss').lte('schedule_at', now).limit(50));
-  for (const c of due) await (c.status === 'testing' ? rpc('mk_release_winner', { p_campaign: c.id }) : rpc('mk_enqueue_campaign', { p_campaign: c.id }));
+  for (const c of due) {
+    // A campaign that cannot start goes back to its author with the reason. Left where it is, it would be first in line again every minute.
+    const back = (error: string) => service().from('mk_campaigns').update(c.status === 'testing' ? { status: 'paused', error } : { status: 'draft', schedule_at: null, error }).eq('id', c.id).eq('status', c.status);
+    await each('campaign', c.id, async () => { await (c.status === 'testing' ? rpc('mk_release_winner', { p_campaign: c.id }) : rpc('mk_enqueue_campaign', { p_campaign: c.id })); }, back);
+  }
   return due.length;
 }
 
 /** RSS campaigns: when new posts exist, a normal campaign is created from them and sent. */
-async function runFeeds(): Promise<number> {
+async function runFeeds(each: Each): Promise<number> {
   const due = await must<Campaign[]>(service().from('mk_campaigns').select('*').eq('kind', 'rss').eq('status', 'scheduled').lte('schedule_at', new Date().toISOString()).limit(20));
   let made = 0;
-  for (const feed of due) {
-    const settings = feed.rss as RssSettings;
+  for (const feed of due) await each('feed', feed.id, async () => {
+    const settings = feed.rss as RssSettings | null;
+    if (!settings?.url) throw new Error('Add the address of the feed.');
     const workspace = await must<Workspace>(service().from('mk_workspaces').select('*').eq('id', feed.workspace_id).single());
     const next = nextRssRun(settings, workspace.timezone);
     // Moving the clock first means a second worker cannot send the same edition again.
     const mine = await must<{ id: string }[]>(service().from('mk_campaigns').update({ schedule_at: next.toISOString(), updated_at: new Date().toISOString() }).eq('id', feed.id).eq('schedule_at', feed.schedule_at).select('id'));
-    if (!mine.length) continue;
+    if (!mine.length) return;
     try {
       const response = await safeFetch(settings.url);
       if (response.status !== 200) throw new Error(`The feed answered ${response.status}.`);
       const items = newItems(parseFeed(response.body).items, settings.last_guid);
-      if (!items.length) { await service().from('mk_campaigns').update({ error: null }).eq('id', feed.id); continue; }
+      if (!items.length) { await service().from('mk_campaigns').update({ error: null }).eq('id', feed.id); return; }
       const child = await must<{ id: string }>(service().from('mk_campaigns').insert({
         workspace_id: feed.workspace_id, parent_id: feed.id, name: `${feed.name} · ${new Date().toISOString().slice(0, 10)}`, channel: 'email', kind: 'regular', status: 'scheduled', schedule_at: new Date().toISOString(), audience: feed.audience,
         subject: feed.subject.replace(/\{\{\s*post_title\s*\}\}/gi, items[0].title.replace(/[{}]/g, '')), preheader: feed.preheader.replace(/\{\{\s*post_title\s*\}\}/gi, items[0].title.replace(/[{}]/g, '')),
@@ -85,28 +105,28 @@ async function runFeeds(): Promise<number> {
     } catch (error) {
       await service().from('mk_campaigns').update({ error: (error as Error).message.slice(0, 300) }).eq('id', feed.id);
     }
-  }
+  }, (error) => service().from('mk_campaigns').update({ status: 'draft', schedule_at: null, error }).eq('id', feed.id));
   return made;
 }
 
-async function sendDue(left: () => number): Promise<{ sent: number; failed: number }> {
+async function sendDue(left: () => number, each: Each): Promise<{ sent: number; failed: number }> {
   const total = { sent: 0, failed: 0 };
   const due = await rpc<{ workspace_id: string; room: number }[]>('mk_due_workspaces');
   // One batch each in turn, so a large list in one workspace cannot hold up the others.
-  await inParallel(due.filter((w) => w.room > 0), 3, async ({ workspace_id, room }) => {
+  await inParallel(due.filter((w) => w.room > 0), 3, ({ workspace_id, room }) => each('messages of', workspace_id, async () => {
     if (left() < 3000) return;
     const messages = await rpc<Message[]>('mk_claim_messages', { ws: workspace_id, n: Math.min(room, 50) });
     if (!messages.length) return;
     const result = await deliverAll(messages, new Batch());
     total.sent += result.sent;
     total.failed += result.failed;
-  });
+  }));
   return total;
 }
 
 /* ── Events: outgoing webhooks, journeys that start, contacts who were waiting ──────────────────────── */
 
-async function processEvents(): Promise<number> {
+async function processEvents(each: Each): Promise<number> {
   const events = await rpc<EventRow[]>('mk_claim_events', { n: 200 });
   if (!events.length) return 0;
   const workspaces = [...new Set(events.map((e) => e.workspace_id))];
@@ -127,7 +147,8 @@ async function processEvents(): Promise<number> {
   for (const event of events) {
     if (!event.contact_id) continue;
     for (const automation of automations) {
-      if (automation.workspace_id === event.workspace_id && triggerMatches(automation.trigger, event)) await rpc('mk_enter', { p_automation: automation.id, p_contact: event.contact_id, p_key: '', p_context: { event: { ...event.data, type: event.type } } });
+      if (automation.workspace_id !== event.workspace_id) continue;
+      await each('journey', automation.id, async () => { if (triggerMatches(automation.trigger, event)) await rpc('mk_enter', { p_automation: automation.id, p_contact: event.contact_id, p_key: '', p_context: { _event: event.id, event: { ...event.data, type: event.type } } }); });
     }
     for (const run of waiting) {
       if (run.contact_id !== event.contact_id || new Date(event.created_at) < new Date((run.context._since as string) ?? 0)) continue;
@@ -137,6 +158,8 @@ async function processEvents(): Promise<number> {
       run.waiting_for = null;
     }
   }
+  // Only now are they done. If the worker stops before this line, another one handles them again after five minutes.
+  await must(service().from('mk_events').update({ processed: true, locked_until: null }).in('id', events.map((e) => e.id)).select('id'));
   return events.length;
 }
 
@@ -329,14 +352,14 @@ export async function syncAudience(row: { id: string; workspace_id: string; name
 }
 
 /** Runs at most once an hour: scores, reputation, audiences, and clearing out what is no longer needed. */
-async function upkeep(): Promise<void> {
+async function upkeep(each: Each): Promise<void> {
   const hourAgo = new Date(Date.now() - 3600_000).toISOString();
   const last = await must<{ ran_at: string } | null>(service().from('mk_heartbeat').select('ran_at').eq('id', 'upkeep').maybeSingle());
   if (last && last.ran_at > hourAgo) return;
   await service().from('mk_heartbeat').upsert({ id: 'upkeep', ran_at: new Date().toISOString() });
   await rpc('mk_guard_reputation');
   const workspaces = await must<{ id: string }[]>(service().from('mk_workspaces').select('id').eq('status', 'active').limit(1000));
-  await inParallel(workspaces, 3, async (w) => { await rpc('mk_refresh_scores', { ws: w.id }); });
+  await inParallel(workspaces, 3, (w) => each('scores of', w.id, async () => { await rpc('mk_refresh_scores', { ws: w.id }); }));
   const day = new Date(Date.now() - 86400_000).toISOString();
   const audiences = await must<{ id: string; workspace_id: string; name: string; segment_id: string; remote_id: string | null }[]>(service().from('mk_ad_audiences').select('*').eq('provider', 'meta').not('segment_id', 'is', null).or(`last_synced_at.is.null,last_synced_at.lt.${day}`).limit(20));
   for (const audience of audiences) await syncAudience(audience);

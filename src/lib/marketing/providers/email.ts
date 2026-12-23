@@ -13,7 +13,7 @@ const address = (from: OutgoingEmail['from']) => (from.name ? `"${oneLine(from.n
 
 const transports = new Map<string, Transporter>();
 async function smtp(c: Credentials, dkim?: Dkim | null): Promise<Transporter> {
-  const id = createHash('sha256').update(JSON.stringify([c, dkim?.selector])).digest('hex');
+  const id = createHash('sha256').update(JSON.stringify([c, dkim ?? null])).digest('hex');
   const known = transports.get(id);
   if (known) return known;
   const host = await resolvePublic(c.host);

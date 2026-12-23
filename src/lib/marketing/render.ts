@@ -273,7 +273,7 @@ export function renderForm(form: Pick<MkForm, 'slug' | 'fields' | 'kind'>, conte
   const accent = colour(content.accent, '#1F2328');
   const accentText = colour(content.accentText, '#FFFFFF');
   const field = (f: FormField, index: number) => {
-    const id = `${form.slug}-${index}`;
+    const id = `${esc(form.slug)}-${index}`;
     const name = esc(f.key);
     const value = options.values?.[f.key] ?? f.value ?? '';
     const required = f.required ? ' required' : '';
@@ -291,7 +291,7 @@ export function renderForm(form: Pick<MkForm, 'slug' | 'fields' | 'kind'>, conte
       case 'checkboxes': return group(opts.map((o) => `<label class="opt"><input type="checkbox" name="${name}" value="${esc(o)}"${value.split(', ').includes(o) ? ' checked' : ''}> ${esc(o)}</label>`).join(''));
       case 'rating': case 'nps': { const [from, to] = f.type === 'nps' ? [0, 10] : [1, 5]; return group(Array.from({ length: to - from + 1 }, (_, i) => String(from + i)).map((o) => `<label><input type="radio" name="${name}" value="${o}"${required}${o === value ? ' checked' : ''}><span>${o}</span></label>`).join(''), 'scale'); }
       default: {
-        const type = f.type === 'phone' ? 'tel' : f.type;
+        const type = ({ email: 'email', phone: 'tel', number: 'number', date: 'date' } as Record<string, string>)[f.type] ?? 'text';
         const auto = { email: 'email', first_name: 'given-name', last_name: 'family-name', phone: 'tel', birthday: 'bday' }[f.key];
         return control(`<input type="${type}" ${common} value="${esc(value)}"${auto ? ` autocomplete="${auto}"` : ''} maxlength="300">`);
       }

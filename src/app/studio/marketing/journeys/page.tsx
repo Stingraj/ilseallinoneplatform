@@ -24,7 +24,7 @@ export default async function JourneysPage() {
             <tbody className="divide-y divide-slate-100">
               {journeys.map((j, i) => (
                 <tr key={j.id}>
-                  <td className="px-4 py-3"><Link href={`/studio/marketing/journeys/${j.id}`} className="font-semibold text-slate-900 hover:underline">{j.name}</Link><span className="block text-xs text-slate-500">{TRIGGER_INFO[j.trigger.type]?.name ?? 'No start chosen'}</span></td>
+                  <td className="px-4 py-3"><Link href={`/studio/marketing/journeys/${j.id}`} className="font-semibold text-slate-900 hover:underline">{j.name}</Link><span className="block text-xs text-slate-500">{TRIGGER_INFO[j.trigger.type]?.name ?? 'No start chosen'}</span>{j.error && j.status === 'paused' && <span className="mt-1 block max-w-xs text-xs text-red-800">Paused: {j.error}</span>}</td>
                   <td className="px-4"><Status value={j.status} /></td><td className="px-4 tabular-nums">{flatten(j.steps).length}</td><td className="px-4 tabular-nums">{compact(counts[i].active)}</td><td className="px-4 tabular-nums">{compact(counts[i].all)}</td><td className="px-4 text-slate-600">{when(j.updated_at, w.timezone)}</td>
                   <td className="px-2 text-right">{role !== 'viewer' && <JourneyMenu id={j.id} name={j.name} status={j.status} />}</td>
                 </tr>

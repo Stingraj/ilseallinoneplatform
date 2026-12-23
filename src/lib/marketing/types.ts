@@ -186,7 +186,7 @@ export type StepType =
   | 'field' | 'score' | 'webhook' | 'notify' | 'unsubscribe' | 'journey' | 'exit';
 export interface Step { id: string; type: StepType; config: Record<string, unknown>; yes?: Step[]; no?: Step[] }
 export interface Trigger { type: string; list_id?: string; tag?: string; form_id?: string; campaign_id?: string; segment_id?: string; contains?: string; field?: string; days?: number; event?: string; product?: string }
-export interface Automation { id: string; workspace_id: string; name: string; status: 'draft' | 'active' | 'paused'; trigger: Trigger; steps: Step[]; reentry: 'once' | 'after_exit' | 'always'; exit_rules: RuleGroup | null; created_at: string; updated_at: string }
+export interface Automation { id: string; workspace_id: string; name: string; status: 'draft' | 'active' | 'paused'; trigger: Trigger; steps: Step[]; reentry: 'once' | 'after_exit' | 'always'; exit_rules: RuleGroup | null; /** Why the engine paused it. */ error: string | null; created_at: string; updated_at: string }
 export interface Run { id: string; workspace_id: string; automation_id: string; contact_id: string; status: string; step_id: string | null; due_at: string; waiting_for: { event: string; contains?: string } | null; context: Record<string, unknown>; attempts: number }
 
 export interface Product { id: string; source: string; external_id: string; title: string; description: string | null; url: string | null; image_url: string | null; price: number | null; currency: string; category: string | null; in_stock: boolean }

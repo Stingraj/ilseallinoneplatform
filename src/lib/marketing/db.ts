@@ -15,14 +15,21 @@ export function service(): SupabaseClient {
 }
 export const engineReady = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 
-export async function must<T>(query: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
+export class DbError extends Error {
+  readonly code: string;
+  constructor(message: string, code = '') { super(message); this.code = code; }
+}
+/** True when trying again cannot help, because the data itself is wrong. A database that was out of reach for a moment is not that. */
+export const lasting = (error: unknown) => !(error instanceof DbError) || /^(22|23|42|P0)/.test(error.code);
+
+export async function must<T>(query: PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>): Promise<T> {
   const { data, error } = await query;
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error.message, error.code);
   return data as T;
 }
 export async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await service().rpc(name, args);
-  if (error) throw new Error(`${name}: ${error.message}`);
+  if (error) throw new DbError(`${name}: ${error.message}`, error.code);
   return data as T;
 }
 export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000')).replace(/\/$/, '');

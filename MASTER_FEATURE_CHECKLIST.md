@@ -21,7 +21,7 @@ The marketing platform inside the studio (`/studio/marketing`), measured against
 | Drag-and-drop email editor with undo, autosave and phone preview | Tested | Campaign → Content |
 | Rich text and own HTML (cleaned before it is stored or sent) | Tested | Text and HTML blocks |
 | Template library, own templates, marketplace shared by the operator | Tested | Templates |
-| Reusable blocks | Implemented | Saved blocks in the editor |
+| Reusable blocks | Tested | Saved blocks in the editor |
 | Blocks shown only to some contacts (dynamic content) | Tested (unit) | Block → who sees it |
 | Personalisation with fallbacks | Tested | `{{first_name\|there}}` |
 | Create, duplicate, archive, schedule, pause, cancel | Tested | Campaigns |
@@ -54,9 +54,9 @@ The marketing platform inside the studio (`/studio/marketing`), measured against
 | Feature | Status |
 |---|---|
 | Drag-and-drop builder with branches, waits, random splits and numbers per step | Tested |
-| Starts: subscribed, tag, list, form, order, product bought, abandoned cart, opened or clicked, page view, birthday or date field, inactivity, own event, manual | Tested for subscribed, cart, own event and birthday; the rest by unit test |
-| Steps: email, SMS, WhatsApp, notification, wait, wait for something, wait for a time of day, if/else, split, tag, list, field, score, webhook, note to yourself, unsubscribe, start another journey, end | Tested for email, WhatsApp, wait, wait for something, if/else, tag, webhook and note; the rest implemented |
-| Ready-made journeys: welcome, cart, birthday, win back, after a purchase, lead nurturing, onboarding | Tested for welcome; cart logic tested with its own journey |
+| Starts: subscribed, tag, list, segment, form, order or product, abandoned cart, opened or clicked, page view, birthday or date field, gone quiet, own event, started by hand | Tested |
+| Steps: email, SMS, WhatsApp, notification, wait, wait for something, wait for a time of day, if/else, split, tag, list, field, score, webhook, note to yourself, unsubscribe, start another journey, end | Tested; SMS, WhatsApp and notifications need their service |
+| Ready-made journeys: welcome, cart, birthday, win back, after a purchase, lead nurturing, onboarding | Checked by a unit test for completeness; welcome run end to end |
 | Leave early when a rule matches; enter once, again later, or every time | Tested |
 
 ## D. Pages, forms and surveys
@@ -65,7 +65,7 @@ The marketing platform inside the studio (`/studio/marketing`), measured against
 |---|---|
 | Landing page builder, publish and take offline, search and sharing settings | Tested |
 | Two versions of a page with a visit split and numbers for each | Tested |
-| Embedded forms, pop-ups, surveys (ratings, NPS, choices) | Tested for embedded and conditional fields; pop-up and survey implemented |
+| Embedded forms, pop-ups, surveys (ratings, NPS, choices) | Tested, the pop-up on a separate website |
 | Fields that appear depending on an answer; A/B test of forms | Tested |
 | Thank-you page or redirect | Implemented |
 | Customers' own domains | Tested on a production build. Each domain must also be added to the Vercel project |
@@ -109,7 +109,7 @@ The marketing platform inside the studio (`/studio/marketing`), measured against
 | Artwork archive → products | Tested |
 | WooCommerce products, customers and orders | Awaiting configuration |
 | Shopify products, customers, orders and abandoned checkouts | Awaiting configuration |
-| Product feed (CSV, RSS or Atom) | Implemented |
+| Product feed (CSV, RSS or Atom) | Tested |
 | Abandoned-cart reminders that stop after a purchase | Tested |
 | Product recommendations ("bought together", then popular) | Tested (database) |
 | Lifetime value and purchase segments | Tested |
@@ -132,14 +132,16 @@ The marketing platform inside the studio (`/studio/marketing`), measured against
 
 | Feature | Status |
 |---|---|
-| Separate workspaces with isolation in the database | Tested: another tenant reads 0 rows in 41 tables |
+| Separate workspaces with isolation in the database | Tested: another customer's login reads 0 foreign rows in all 46 tables |
 | Several workspaces per person; roles owner, admin, editor, viewer; invitations | Tested |
 | Public sign-up (`MARKETING_SIGNUPS=open`) | Tested on a production build. Off by default |
 | Plans, limits, sending credits | Tested |
-| Payments and customer portal (Stripe) | Awaiting configuration |
-| White label: name, colours, no "Made with" line | Implemented |
+| Payments, credits, cancelling and customer portal (Stripe) | Awaiting configuration. Tested against a stand-in, including forged and repeated events |
+| White label: name, colours, no "Made with" line, on plans that include it | Tested |
 | Operator screen: workspaces, plans, credits, health, suspend | Tested |
 | Abuse prevention: sending pauses by itself on high bounce or complaint rates | Tested (database) |
+| Limits against misuse: test emails, invitations, confirmation emails, public forms | Tested |
+| Security review by a second pair of eyes | Done: 14 findings, all fixed. See `SECURITY_AUDIT.md` |
 | Audit log | Tested |
 | Backups | A workspace can download its data (tested). Database backups are Supabase's and must be switched on there |
 | Two-step sign-in, single sign-on | **Not built** |

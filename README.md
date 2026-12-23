@@ -3,7 +3,8 @@
 One app with two sides:
 
 - **Public website** (`/`): a gallery-style site whose works come straight from the artwork archive.
-- **Studio** (`/studio`): the artist's private dashboard in seven sections. Overview · Website · Artwork Archive · Email Studio · Collectors & Sales · Exhibitions · PDF & Tools.
+- **Studio** (`/studio`): the artist's private dashboard. Overview · Website · Artwork Archive · Marketing · Email Studio · Collectors & Sales · Exhibitions · PDF & Tools.
+- **Marketing** (`/studio/marketing`): a full email marketing and automation platform: campaigns, journeys, audience, forms, landing pages, social, shop, reports, API. It can also serve other customers, each in their own workspace.
 
 Built with Next.js 16, React 19, Tailwind CSS 3, shadcn/ui, Supabase (database, auth, storage) and n8n (email). Hosted on Vercel.
 
@@ -29,6 +30,12 @@ Without Supabase settings the public site renders empty states and the studio st
 
 | File | Contents |
 |---|---|
+| `MASTER_FEATURE_CHECKLIST.md` | Every marketing feature with its honest status, the audit of five open-source projects and the parity matrix |
+| `DEPLOYMENT.md` | Putting the marketing platform live, step by step |
+| `INTEGRATIONS.md` | Every outside service: what it needs and what has been tested |
+| `SECURITY_AUDIT.md` | What was checked, what was found and fixed, what remains |
+| `TEST_REPORT.md` | How the marketing platform was tested |
+| `sdk/README.md`, `integrations/wordpress/` | Libraries and the WordPress plugin |
 | `docs/AUDIT.md` | Layer 1 audit of the original four projects |
 | `docs/GALLERY_WALK.md` | The 3D gallery: design, controls, performance, accessibility, recovery |
 | `ARCHITECTURE.md` | System diagram, routes, security model |

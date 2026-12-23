@@ -45,7 +45,7 @@ export interface JourneyEvent { type: string; campaign_id?: string | null; data?
 export function triggerMatches(trigger: Trigger, event: JourneyEvent): boolean {
   if (TRIGGER_INFO[trigger.type]?.event !== event.type) return false;
   const data = event.data ?? {};
-  const has = (needle: string | undefined, hay: unknown) => !needle || String(typeof hay === 'string' ? hay : JSON.stringify(hay ?? '')).toLowerCase().includes(needle.toLowerCase());
+  const has = (needle: unknown, hay: unknown) => !needle || String(typeof hay === 'string' ? hay : JSON.stringify(hay ?? '')).toLowerCase().includes(String(needle).toLowerCase());
   switch (trigger.type) {
     case 'tag': return !trigger.tag || data.tag === trigger.tag;
     case 'list': return !trigger.list_id || data.list_id === trigger.list_id;

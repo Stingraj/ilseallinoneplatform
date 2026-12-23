@@ -226,6 +226,21 @@ language sql stable set search_path = public as $$
   from public.mk_workspaces w join public.mk_plans p on p.id = w.plan_id where w.id = ws;
 $$;
 
+/* How much a workspace can still send, after setting aside messages in the given states. Null means no limit. Service. */
+create function public.mk_room(ws uuid, p_reserved text[]) returns table (email bigint, texts bigint)
+language plpgsql stable security definer set search_path = public as $$
+declare a jsonb := public.mk_allowance(ws); plan bigint; credits bigint; mails bigint; txt bigint;
+begin
+  if (select is_studio from public.mk_workspaces where id = ws) then return query select null::bigint, null::bigint; return; end if;
+  select count(*) filter (where m.channel = 'email'), count(*) filter (where m.channel in ('sms', 'whatsapp')) into mails, txt
+  from public.mk_messages m where m.workspace_id = ws and m.status = any(p_reserved) and m.kind <> 'test' and (m.status <> 'sending' or m.locked_until > now());
+  credits := greatest((a ->> 'credits')::bigint, 0) - txt * 10;
+  if a ->> 'monthly_emails' is null then return query select null::bigint, greatest(credits, 0) / 10; return; end if;
+  plan := greatest((a ->> 'monthly_emails')::bigint - (a ->> 'emails_used')::bigint, 0);
+  return query select greatest(plan + credits - mails, 0), greatest(credits - greatest(mails - plan, 0), 0) / 10;
+end;
+$$;
+
 -- service: counts a send, and pays from credits once the plan's monthly emails are used up (or for every text message)
 create function public.mk_charge(ws uuid, p_metric text, n integer default 1) returns void
 language plpgsql security definer set search_path = public as $$
@@ -261,7 +276,7 @@ begin
   select * into c from public.mk_campaigns where id = p_campaign for update;
   if c.id is null then return '{"error":"This campaign no longer exists."}'; end if;
   if c.status not in ('draft', 'scheduled') then return jsonb_build_object('error', 'This campaign is already ' || c.status || '.'); end if;
-  select * into w from public.mk_workspaces where id = c.workspace_id;
+  select * into w from public.mk_workspaces where id = c.workspace_id for no key update; -- campaigns of one workspace start one after the other, so each sees what the others reserved
   if w.status <> 'active' then return '{"error":"This workspace is suspended."}'; end if;
 
   n := public.mk_audience_count(c.workspace_id, c.audience, c.channel);
@@ -270,11 +285,12 @@ begin
     return '{"error":"Nobody in the chosen audience can receive this campaign."}';
   end if;
   allow := public.mk_allowance(c.workspace_id);
-  room := case
-    when w.is_studio then n
-    when c.channel = 'email' then case when allow ->> 'monthly_emails' is null then n else greatest((allow ->> 'monthly_emails')::bigint - (allow ->> 'emails_used')::bigint, 0) + greatest((allow ->> 'credits')::bigint, 0) end
-    when c.channel in ('sms', 'whatsapp') then greatest((allow ->> 'credits')::bigint, 0) / 10
-    else n end;
+  if not w.is_studio and (allow ->> 'contacts')::bigint > (allow ->> 'contact_limit')::bigint then
+    update public.mk_campaigns set status = 'draft', schedule_at = null, error = 'More contacts than the plan includes.', updated_at = now() where id = c.id;
+    return jsonb_build_object('error', format('The plan includes %s contacts and this workspace has %s. Upgrade, or remove some contacts.', allow ->> 'contact_limit', allow ->> 'contacts'));
+  end if;
+  select case when c.channel = 'email' then r.email when c.channel = 'push' then null else r.texts end into room from public.mk_room(c.workspace_id, '{queued,held,sending}') r;
+  room := coalesce(room, n); -- null: no limit
   if room < n then
     update public.mk_campaigns set status = 'draft', schedule_at = null, error = 'Not enough sending allowance.', updated_at = now() where id = c.id;
     return jsonb_build_object('error', format('This campaign needs %s sends, but the plan has %s left. Upgrade or add credits.', n, room), 'needed', n, 'left', room);
@@ -338,16 +354,33 @@ language sql stable security definer set search_path = public as $$
     select 1 from public.mk_messages m where m.workspace_id = w.id and ((m.status = 'queued' and m.send_after <= now()) or (m.status = 'sending' and m.locked_until < now())));
 $$;
 
+/* Takes the next messages of one workspace. The plan is checked here as well as when a campaign starts, because
+   journeys, receipts and the API send too. One claim at a time per workspace, so two workers cannot both spend what is left. */
 create function public.mk_claim_messages(ws uuid, n integer) returns setof public.mk_messages
-language sql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
+declare now_free record; all_free record;
+begin
+  perform 1 from public.mk_workspaces where id = ws for no key update;
+  select * into all_free from public.mk_room(ws, '{}');
+  if all_free.email <= 0 or all_free.texts <= 0 then
+    update public.mk_messages set status = 'failed', locked_until = null, error = 'The plan has nothing left to send with. Upgrade or add credits.'
+    where workspace_id = ws and kind <> 'test' and ((status = 'queued' and send_after <= now()) or (status = 'sending' and locked_until < now()))
+      and ((channel = 'email' and all_free.email <= 0) or (channel in ('sms', 'whatsapp') and all_free.texts <= 0));
+  end if;
+  select * into now_free from public.mk_room(ws, '{sending}');
+  return query
   update public.mk_messages set status = 'sending', attempts = attempts + 1, locked_until = now() + interval '5 minutes'
   where id in (
-    select m.id from public.mk_messages m left join public.mk_campaigns c on c.id = m.campaign_id
-    where m.workspace_id = ws
-      and ((m.status = 'queued' and m.send_after <= now()) or (m.status = 'sending' and m.locked_until < now()))
-      and (c.id is null or c.status in ('sending', 'testing') or m.kind = 'test')
-    order by m.priority, m.send_after limit n for update of m skip locked)
+    select r.id from (
+      select q.id, q.channel, row_number() over (partition by case q.channel when 'email' then 1 when 'push' then 2 else 3 end order by q.priority, q.send_after) as pos
+      from (select m.id, m.channel, m.priority, m.send_after from public.mk_messages m left join public.mk_campaigns c on c.id = m.campaign_id
+            where m.workspace_id = ws
+              and ((m.status = 'queued' and m.send_after <= now()) or (m.status = 'sending' and m.locked_until < now()))
+              and (c.id is null or c.status in ('sending', 'testing') or m.kind = 'test')
+            order by m.priority, m.send_after limit n for update of m skip locked) q) r
+    where r.channel = 'push' or (r.channel = 'email' and r.pos <= coalesce(now_free.email, n)) or (r.channel in ('sms', 'whatsapp') and r.pos <= coalesce(now_free.texts, n)))
   returning *;
+end;
 $$;
 
 create function public.mk_finish_campaigns() returns integer
@@ -371,8 +404,8 @@ $$;
 
 create function public.mk_claim_events(n integer) returns setof public.mk_events
 language sql security definer set search_path = public as $$
-  update public.mk_events set processed = true
-  where id in (select id from public.mk_events where not processed order by id limit n for update skip locked)
+  update public.mk_events set locked_until = now() + interval '5 minutes'
+  where id in (select id from public.mk_events where not processed and (locked_until is null or locked_until < now()) order by id limit n for update skip locked)
   returning *;
 $$;
 
@@ -401,7 +434,11 @@ begin
   if first_step is null then return false; end if;
   perform 1 from public.mk_contacts where id = p_contact and workspace_id = a.workspace_id for update;
   if not found then return false; end if;
+  -- an event that is handled a second time, because a worker stopped halfway, does not let anyone in twice
+  if p_context ? '_event' and exists (select 1 from public.mk_runs where automation_id = a.id and contact_id = p_contact and context -> '_event' = p_context -> '_event') then return false; end if;
   if p_key = '' then
+    -- journeys can start each other, or themselves through a tag; this is where a circle ends
+    if (select count(*) from public.mk_runs where automation_id = a.id and contact_id = p_contact and entered_at > now() - interval '1 day') >= 20 then return false; end if;
     if a.reentry = 'once' and exists (select 1 from public.mk_runs where automation_id = a.id and contact_id = p_contact) then return false; end if;
     if a.reentry = 'after_exit' and exists (select 1 from public.mk_runs where automation_id = a.id and contact_id = p_contact and status = 'active') then return false; end if;
   end if;
@@ -417,31 +454,37 @@ declare a record; who uuid; n integer := 0; rules jsonb; key text;
 begin
   for a in select x.* from public.mk_automations x join public.mk_workspaces w on w.id = x.workspace_id
            where x.status = 'active' and w.status = 'active' and x.trigger ->> 'type' in ('birthday', 'date_field', 'segment', 'inactive') loop
-    key := '';
-    if a.trigger ->> 'type' = 'segment' then
-      select s.rules into rules from public.mk_segments s where s.id = (a.trigger ->> 'segment_id')::uuid and s.workspace_id = a.workspace_id;
-      if rules is null then continue; end if;
-    elsif a.trigger ->> 'type' = 'inactive' then
-      rules := jsonb_build_object('match', 'all', 'rules', jsonb_build_array(
-        jsonb_build_object('field', 'last_open_at', 'op', 'not_in_last_days', 'value', coalesce(a.trigger ->> 'days', '90')),
-        jsonb_build_object('field', 'created_at', 'op', 'not_in_last_days', 'value', coalesce(a.trigger ->> 'days', '90'))));
-    else
-      -- "days" before (positive) the date; a yearly key lets the same person in again next year
-      rules := jsonb_build_object('match', 'all', 'rules', jsonb_build_array(jsonb_build_object(
-        'field', case when a.trigger ->> 'type' = 'birthday' then 'birthday' else 'field:' || (a.trigger ->> 'field') end,
-        'op', 'anniversary', 'value', coalesce(a.trigger ->> 'days', '0'))));
-      key := to_char(current_date + coalesce(public.mk_num(a.trigger ->> 'days'), 0)::int, 'YYYY');
-    end if;
-    for who in execute format('select c.id from public.mk_contacts c where c.workspace_id = %L and c.status = ''subscribed'' and (%s) and not exists (select 1 from public.mk_runs r where r.automation_id = %L and r.contact_id = c.id and (%L = '''' or r.entry_key = %L)) limit 5000',
-        a.workspace_id, public.mk_rule_sql(rules, a.workspace_id), a.id, key, key) loop
-      if public.mk_enter(a.id, who, key) then n := n + 1; end if;
-    end loop;
+    begin
+      key := '';
+      if a.trigger ->> 'type' = 'segment' then
+        select s.rules into rules from public.mk_segments s where s.id = (a.trigger ->> 'segment_id')::uuid and s.workspace_id = a.workspace_id;
+        if rules is null then raise exception 'The segment that starts this journey was deleted' using errcode = '22023'; end if;
+      elsif a.trigger ->> 'type' = 'inactive' then
+        rules := jsonb_build_object('match', 'all', 'rules', jsonb_build_array(
+          jsonb_build_object('field', 'last_open_at', 'op', 'not_in_last_days', 'value', coalesce(a.trigger ->> 'days', '90')),
+          jsonb_build_object('field', 'created_at', 'op', 'not_in_last_days', 'value', coalesce(a.trigger ->> 'days', '90'))));
+      else
+        -- "days" before (positive) the date; a yearly key lets the same person in again next year
+        rules := jsonb_build_object('match', 'all', 'rules', jsonb_build_array(jsonb_build_object(
+          'field', case when a.trigger ->> 'type' = 'birthday' then 'birthday' else 'field:' || (a.trigger ->> 'field') end,
+          'op', 'anniversary', 'value', coalesce(a.trigger ->> 'days', '0'))));
+        key := to_char(current_date + coalesce(public.mk_num(a.trigger ->> 'days'), 0)::int, 'YYYY');
+      end if;
+      for who in execute format('select c.id from public.mk_contacts c where c.workspace_id = %L and c.status = ''subscribed'' and (%s) and not exists (select 1 from public.mk_runs r where r.automation_id = %L and r.contact_id = c.id and (%L = '''' or r.entry_key = %L)) limit 5000',
+          a.workspace_id, public.mk_rule_sql(rules, a.workspace_id), a.id, key, key) loop
+        if public.mk_enter(a.id, who, key) then n := n + 1; end if;
+      end loop;
+    exception when others then
+      -- A journey that cannot be read is paused with the reason; everybody else's carry on. Passing trouble, such as a lock, is tried again next time.
+      if sqlstate like '22%' or sqlstate like '42%' or sqlstate = 'P0001' then update public.mk_automations set status = 'paused', error = left(sqlerrm, 300), updated_at = now() where id = a.id;
+      else raise warning 'Journey %: %', a.id, sqlerrm; end if;
+    end;
   end loop;
 
   with gone as (
     update public.mk_carts k set status = 'abandoned'
     from public.mk_workspaces w
-    where w.id = k.workspace_id and k.status = 'open' and k.contact_id is not null and jsonb_array_length(k.items) > 0
+    where w.id = k.workspace_id and k.status = 'open' and k.contact_id is not null and case when jsonb_typeof(k.items) = 'array' then jsonb_array_length(k.items) > 0 else false end
       and k.updated_at < now() - make_interval(mins => coalesce(public.mk_num(w.settings ->> 'cart_minutes'), 60)::int)
     returning k.*)
   insert into public.mk_events (workspace_id, contact_id, type, data)
@@ -641,7 +684,7 @@ begin
 end;
 $$;
 /* Points added by journeys live in fields._points so that a refresh never loses them. */
-create function public.mk_manual_score(f jsonb) returns integer language sql immutable as $$ select coalesce(public.mk_num(f ->> '_points'), 0)::int $$;
+create function public.mk_manual_score(f jsonb) returns integer language sql immutable as $$ select least(greatest(coalesce(public.mk_num(f ->> '_points'), 0), -100000), 100000)::int $$;
 
 -- 9. Contacts -----------------------------------------------------------------------------------------------------
 create function public.mk_merge_contacts(p_keep uuid, p_drop uuid) returns void
@@ -705,11 +748,11 @@ language sql security definer set search_path = public as $$
   on conflict (entity_id, variant, day) do update set views = public.mk_counters.views + excluded.views, conversions = public.mk_counters.conversions + excluded.conversions;
 $$;
 
-create function public.mk_hit(p_bucket text, p_limit integer) returns boolean   -- true while under the limit
+create function public.mk_hit(p_bucket text, p_limit integer, p_minutes integer default 1) returns boolean   -- true while under the limit; windows of up to a day
 language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
-  insert into public.mk_api_hits (bucket, minute, hits) values (p_bucket, date_trunc('minute', now()), 1)
+  insert into public.mk_api_hits (bucket, minute, hits) values (p_bucket, to_timestamp(floor(extract(epoch from now()) / (p_minutes * 60)) * (p_minutes * 60)), 1)
   on conflict (bucket, minute) do update set hits = public.mk_api_hits.hits + 1 returning hits into n;
   return n <= p_limit;
 end;
@@ -961,6 +1004,7 @@ create function public.mk_to_studio_contact() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if pg_trigger_depth() > 1 or new.studio_contact_id is null or old.status = new.status then return new; end if;
+  if not exists (select 1 from public.mk_workspaces where id = new.workspace_id and is_studio) then return new; end if; -- customers never reach the artist's collectors
   update public.contacts set consent_marketing = (new.status = 'subscribed'), unsubscribed_at = case when new.status in ('unsubscribed', 'cleaned') then coalesce(new.unsubscribed_at, now()) end where id = new.studio_contact_id;
   return new;
 end;

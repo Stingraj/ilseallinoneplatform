@@ -18,7 +18,7 @@ const { checkStripeSignature } = await import('../../src/lib/marketing/providers
 const { collectTexts, replaceTexts, designFromAi } = await import('../../src/lib/marketing/providers/ai.ts');
 const { shopifyOrder, wooOrder, wooProduct, feedProducts } = await import('../../src/lib/marketing/providers/commerce.ts');
 const { checkUrl, isPrivateAddress, safeFetch } = await import('../../src/lib/marketing/url-guard.ts');
-const { checkSendingDomain } = await import('../../src/lib/marketing/dns.ts');
+const { checkSendingDomain, checkWebDomain } = await import('../../src/lib/marketing/dns.ts');
 const { deviceOf, isScanner } = await import('../../src/lib/marketing/ua.ts');
 
 const contact = { first_name: 'Mia', last_name: 'O"Hara <b>', email: 'mia@example.com', tags: ['VIP'], fields: { city_club: 'Oslo' }, total_spent: 120, last_open_at: new Date().toISOString() };
@@ -249,4 +249,34 @@ test('scanners do not count as readers', () => {
   assert.ok(!isScanner('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15'));
   assert.equal(deviceOf('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0)'), 'Phone');
   assert.equal(deviceOf('Mozilla/5.0 (Windows NT 5.1) GoogleImageProxy'), 'Gmail');
+});
+
+test('pointing a web address here is not enough, its owner has to say so', async () => {
+  const points = async () => ({ verified: true, found: 'app.test' });
+  const domain = { hostname: 'news.a.test', verify_token: 'tok' };
+  const stranger = await checkWebDomain(domain, 'app.test', async () => ['somebody else'], points);
+  assert.deepEqual([stranger.verified, stranger.proven], [false, false]);
+  const owner = await checkWebDomain(domain, 'app.test', async (h: string) => (h === '_mk-verify.news.a.test' ? ['tok'] : []), points);
+  assert.deepEqual([owner.verified, owner.proven], [true, true]);
+  const elsewhere = await checkWebDomain(domain, 'app.test', async () => ['tok'], async () => ({ verified: false, found: '1.2.3.4' }));
+  assert.deepEqual([elsewhere.verified, elsewhere.proven], [false, true]);
+});
+
+test('a form cannot smuggle markup in through its address or a field type', () => {
+  const html = renderForm({ slug: 'x"><script>', kind: 'embedded', fields: [{ key: 'a', label: 'A', type: 'text" onfocus="x' }, { key: 'b', label: 'B', type: 'phone' }] } as never, { button: 'Go' } as never, { action: '/f/x' } as never);
+  assert.doesNotMatch(html, /<script>|type="text" onfocus/);
+  assert.match(html, /type="tel"/);
+});
+
+test('a journey start with a number where text belongs does not stop the engine', () => {
+  assert.equal(triggerMatches({ type: 'click', contains: 5 } as never, { type: 'click', data: { url: 'https://x/5' } }), true);
+  assert.equal(triggerMatches({ type: 'click', contains: { a: 1 } } as never, { type: 'click', data: { url: 'https://x/5' } }), false);
+});
+
+test('only wrong data takes a campaign off the schedule, not a database that was out of reach', async () => {
+  const { DbError, lasting } = await import('../../src/lib/marketing/db.ts');
+  assert.equal(lasting(new DbError('fetch failed')), false);
+  assert.equal(lasting(new DbError('statement timeout', '57014')), false);
+  assert.equal(lasting(new DbError('column does not exist', '42703')), true);
+  assert.equal(lasting(new Error('Add the address of the feed.')), true);
 });

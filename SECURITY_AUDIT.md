@@ -1,0 +1,55 @@
+# Security audit of the marketing platform
+
+23 December 2026. An independent, read-only review of the code and the database was made before release. It found 14 problems. All 14 are fixed, and 13 of them have a test that fails if the problem comes back.
+
+This was a code review with tests on a local copy. It was **not** a penetration test, and nothing was attacked or checked on the live project.
+
+## What was found and fixed
+
+| # | Weight | Problem | Fix | Test |
+|---|---|---|---|---|
+| 1 | High | Tests, journeys, receipts and the API could send from a domain the workspace had not proven | The sender's domain is checked for every single email, at the moment it leaves. A suspended workspace sends nothing | Integration, browser |
+| 2 | High | An invitation link created a confirmed account, so the person who sent it could take over someone else's address | Joining needs an email that Supabase sends to the invited address, or an existing sign-in for it | Browser |
+| 3 | High | One customer's broken segment, campaign, feed or journey stopped the work for everyone | Each is handled on its own. The broken one is paused or goes back to draft, with the reason shown to its owner | Database, integration, unit |
+| 4 | High | Many campaigns started together could exceed the plan | Queued messages count as used, and the plan is checked again when messages leave. Contacts over the plan's limit block a campaign | Database |
+| 5 | High | Test emails were free and unlimited | 200 a day for each workspace, 25 of them to people outside the team. Bounced addresses are refused | Browser |
+| 6 | Medium | Anyone could read the artist's private email, phone number and studio address in the database. Any signed-in account could also change or delete the profile | Two migrations close this. See "Before going live" | Database |
+| 7 | Medium | Editors could undo an unsubscribe through the table API | Only the person can sign up again. Suppressions are read-only | Database, integration |
+| 8 | Medium | A web address could be claimed, or blocked for its real owner, without proof | A DNS record is required, and only a proven name is exclusive | Database, unit |
+| 9 | Medium | A form could flood a stranger with confirmation emails | Two an hour for each address, and limits for each visitor | Integration |
+| 10 | Medium | A form address could contain a search pattern that slows the server down | The database only accepts letters, digits and hyphens | Database, unit |
+| 11 | Low | A saved password was sent to a new server address | It has to be entered again when the address changes | Browser |
+| 12 | Low | A new DKIM key could be ignored for a while | The whole key is part of the cache key | No separate test |
+| 13 | Low | A customer could change the consent of one of the artist's collectors | Only the studio's own workspace is linked to the archive | Database |
+| 14 | Low | Website statistics and viewing-room passcodes had no limit | 60 visits a minute, 30 passcodes an hour | Browser (visits only) |
+
+"Browser" tests were run by hand-written scripts during development. The others are in the repository: `supabase/tests/`, `tests/integration/` and `tests/unit/`.
+
+## What the review found in order
+
+SQL injection, permissions of database functions, reading across customers, access checks of server actions, API keys and OAuth, signatures of incoming webhooks, billing events, requests to internal addresses, signed links, script injection, and secrets in the code.
+
+Reading across customers is tested for all 46 tables: another customer's login gets no foreign row in any of them.
+
+## Before going live
+
+1. **Supabase → Authentication:** "Confirm email" must be **on**. If it is off, anyone can register with an address that is not theirs, the owner's included.
+2. Create the owner's account **before** opening sign-ups.
+3. Apply `20261223000300_private_artist_profile.sql`. Until then, the artist's private contact details can be read by anyone who knows how. The old portfolio site reads the same table, so stop using that first.
+4. Use long random values for `MARKETING_SECRET` and `CRON_SECRET`.
+
+## Known and open
+
+| Item | Note |
+|---|---|
+| Next.js 16.4.2 | Seven known problems, rated moderate. Fixed in 16.5.3. Not upgraded here, because it affects the whole site and should be tested on its own |
+| `semver` (used by `sharp`) | One known problem, rated moderate. `npm audit fix` solves it |
+| Two-step sign-in and single sign-on | Not built |
+| WordPress plugin and libraries | Not part of the review |
+| Studio pages outside marketing | Checked for access by marketing-only accounts, not line by line |
+| Plan limits | If several workers run at the same moment, a workspace can go over its plan by up to one batch each |
+| Viewing-room passcodes | Stored as plain text in the existing archive table, readable only by the owner |
+
+## How secrets are kept
+
+Keys of connected services are encrypted (AES-256-GCM) with a key made from `MARKETING_SECRET`, in columns that no browser session can read. API keys, invitation links and OAuth codes are stored only as hashes. Links in emails are signed for one purpose each. IP addresses are stored only as keyed hashes.

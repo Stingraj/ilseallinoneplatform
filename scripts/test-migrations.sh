@@ -18,7 +18,9 @@ apply() {
 apply
 "${PSQL[@]}" "${DB[@]}" -f supabase/tests/10_rls_checks.sql
 "${PSQL[@]}" "${DB[@]}" -f supabase/tests/20_marketing_checks.sql
+"${PSQL[@]}" "${DB[@]}" -f supabase/tests/30_marketing_security_checks.sql
 echo "rollback"
+"${PSQL[@]}" "${DB[@]}" -f supabase/rollback/20261223000300_private_artist_profile.down.sql
 "${PSQL[@]}" "${DB[@]}" -f supabase/rollback/20261223000000_marketing.down.sql
 "${PSQL[@]}" "${DB[@]}" -Atc "select 'left behind: ' || relname from pg_class where relname like 'mk\_%' and relnamespace = 'public'::regnamespace union all select 'left behind: ' || proname from pg_proc where proname like 'mk\_%'" | { ! grep . ; }
 "${PSQL[@]}" "${DB[@]}" -c 'delete from public.enquiries; delete from public.contacts; delete from public.studio_owners; delete from auth.users;'
@@ -29,4 +31,5 @@ echo "re-apply after rollback"
 apply
 "${PSQL[@]}" "${DB[@]}" -f supabase/tests/10_rls_checks.sql
 "${PSQL[@]}" "${DB[@]}" -f supabase/tests/20_marketing_checks.sql
+"${PSQL[@]}" "${DB[@]}" -f supabase/tests/30_marketing_security_checks.sql
 echo "ALL MIGRATION TESTS PASSED"

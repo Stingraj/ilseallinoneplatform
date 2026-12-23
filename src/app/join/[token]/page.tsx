@@ -19,7 +19,7 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
   return (
     <Door title={`Join ${invite.mk_workspaces.name}`}>
       <p className="text-sm text-slate-600">You are invited as {ROLES[invite.role] ?? invite.role}, with the address <strong className="text-slate-900">{invite.email}</strong>.</p>
-      {user && !mine ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">You are signed in with another address, {user.email}. Sign out first, then open this link again.</p> : <JoinForm token={token} signedIn={mine} />}
+      {user && !mine ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">You are signed in with another address, {user.email}. Sign out first, then open this link again.</p> : <JoinForm token={token} email={invite.email} signedIn={mine} />}
     </Door>
   );
 }

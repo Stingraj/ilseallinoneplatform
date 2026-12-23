@@ -85,6 +85,7 @@ export async function inviteMember(email: string, role: 'admin' | 'editor' | 'vi
   return act('admin', async (m) => {
     const to = parse(EMAIL, email);
     parse(z.enum(['admin', 'editor', 'viewer']), role);
+    if (!(await under(`invite:${m.workspace.id}`, 30, 1440))) throw new Refused('That is a lot of invitations for one day. Try again tomorrow.');
     const a = await rpc<Allowance>('mk_allowance', { ws: m.workspace.id });
     const { count } = await service().from('mk_invites').select('id', { count: 'exact', head: true }).eq('workspace_id', m.workspace.id).is('accepted_at', null).gt('expires_at', new Date().toISOString());
     if (a.member_limit !== null && a.members + (count ?? 0) >= a.member_limit) throw new Refused(`The ${a.plan_name} plan includes ${a.member_limit} ${a.member_limit === 1 ? 'person' : 'people'}.`);
@@ -121,23 +122,34 @@ export async function cancelInvite(id: string): Promise<Result> {
   return act('admin', async (m) => { await must(service().from('mk_invites').delete().eq('workspace_id', m.workspace.id).eq('id', parse(ID, id)).select('id')); refresh(); return undefined; });
 }
 
-/** The invitation link proves that the person can read the invited mailbox, so it may create the account. */
-export async function acceptInvite(token: string, password: string | null): Promise<Result> {
+const openInvite = (token: string) => must<{ id: string; workspace_id: string; email: string; role: string } | null>(service().from('mk_invites').select('id, workspace_id, email, role').eq('token_hash', sha256(token)).is('accepted_at', null).gt('expires_at', new Date().toISOString()).maybeSingle());
+const EXPIRED = 'This invitation has expired or was already used. Ask for a new one.';
+
+/**
+ * For someone without an account, or who is not signed in. The person who sent the invitation can see its link, so the link
+ * proves nothing about whose mailbox this is. Only the email that Supabase sends to the invited address does, and nobody
+ * can choose a password for the account before that.
+ */
+export async function emailJoinLink(token: string): Promise<Result> {
   try {
-    if (!(await under(`join:${sha256(token).slice(0, 20)}`, 10))) return { ok: false, error: 'Too many attempts. Wait a minute.' };
-    const invite = await must<{ id: string; workspace_id: string; email: string; role: string } | null>(service().from('mk_invites').select('id, workspace_id, email, role').eq('token_hash', sha256(token)).is('accepted_at', null).gt('expires_at', new Date().toISOString()).maybeSingle());
-    if (!invite) return { ok: false, error: 'This invitation has expired or was already used. Ask for a new one.' };
-    const client = await createClient();
-    let { data: { user } } = await client.auth.getUser();
-    if (user && user.email?.toLowerCase() !== invite.email) return { ok: false, error: `This invitation is for ${invite.email}. Sign out first, or ask for one for your own address.` };
-    if (!user) {
-      if (!password || password.length < 10) return { ok: false, error: 'Choose a password of at least 10 characters.' };
-      const { error: exists } = await service().auth.admin.createUser({ email: invite.email, password, email_confirm: true });
-      if (exists && !/already|registered|exists/i.test(exists.message)) return { ok: false, error: exists.message };
-      const { data, error } = await client.auth.signInWithPassword({ email: invite.email, password });
-      if (error) return { ok: false, error: exists ? 'There is already an account with this address. Enter its password.' : error.message };
-      user = data.user;
-    }
+    if (!(await under(`join:${sha256(token).slice(0, 20)}`, 5, 60))) return { ok: false, error: 'Too many attempts. Try again in an hour.' };
+    const invite = await openInvite(token);
+    if (!invite) return { ok: false, error: EXPIRED };
+    const { error } = await (await createClient()).auth.signInWithOtp({ email: invite.email, options: { shouldCreateUser: true, emailRedirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(`/join/${token}`)}` } });
+    if (error) return { ok: false, error: /signups? not allowed/i.test(error.message) ? 'New accounts are switched off. Ask the person who runs this platform to allow sign-ups in Supabase.' : error.message };
+    return { ok: true, data: undefined };
+  } catch (error) { console.error(error); return { ok: false, error: 'That did not work. Try again.' }; }
+}
+
+/** Only for the signed-in owner of the invited address. */
+export async function acceptInvite(token: string): Promise<Result> {
+  try {
+    if (!(await under(`accept:${sha256(token).slice(0, 20)}`, 10))) return { ok: false, error: 'Too many attempts. Wait a minute.' };
+    const invite = await openInvite(token);
+    if (!invite) return { ok: false, error: EXPIRED };
+    const { data: { user } } = await (await createClient()).auth.getUser();
+    if (!user) return { ok: false, error: 'Sign in first.' };
+    if (user.email?.toLowerCase() !== invite.email) return { ok: false, error: `This invitation is for ${invite.email}. Sign out first, or ask for one for your own address.` };
     await must(service().from('mk_members').upsert({ workspace_id: invite.workspace_id, user_id: user.id, email: invite.email, role: invite.role }, { onConflict: 'workspace_id,user_id', ignoreDuplicates: true }).select('user_id'));
     await must(service().from('mk_invites').update({ accepted_at: new Date().toISOString() }).eq('id', invite.id).select('id'));
     (await cookies()).set(WORKSPACE_COOKIE, invite.workspace_id, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 31_536_000, secure: process.env.NODE_ENV === 'production' });
@@ -237,11 +249,16 @@ export async function connectService(id: string, values: Record<string, string>)
     if (!service_) throw new Refused('Unknown service.');
     const existing = await must<{ config: Record<string, string>; secret_enc: string | null } | null>(service().from('mk_connections').select('config, secret_enc').eq('workspace_id', m.workspace.id).eq('provider', service_.slot).maybeSingle());
     const same = existing && (existing.config.kind ?? service_.slot) === id;
-    const oldSecrets = (same ? unseal(existing.secret_enc) : null) ?? {};
+    // A saved key is only used again at the address it was saved for. Otherwise a new server address would be handed the old password.
+    const address = (c: Record<string, unknown>) => JSON.stringify(service_.fields.filter((f) => !f.secret && ['host', 'port', 'url', 'shop', 'security'].includes(f.key)).map((f) => String(c[f.key] ?? '').trim()));
+    const saved: Record<string, string> = (same ? unseal(existing.secret_enc) : null) ?? {};
+    const moved = Boolean(same) && address(existing!.config) !== address(values);
+    const oldSecrets = moved ? {} : saved;
     const config: Record<string, string> = { kind: id };
     const secrets: Record<string, string> = {};
     for (const f of service_.fields) {
       const value = String(values[f.key] ?? '').trim().slice(0, 8000) || (f.secret ? oldSecrets[f.key] ?? '' : ''); // an empty secret field means "keep the saved one"
+      if (!value && moved && f.secret && saved[f.key]) throw new Refused(`The address has changed, so enter “${f.label}” again. To connect without it, disconnect first.`);
       if (!value && !f.optional && f.type !== 'select' && !(id === 'anthropic' && f.key === 'model')) throw new Refused(`Fill in “${f.label}”.`);
       if (value && f.type === 'url') checkUrl(value);
       if (value) (f.secret ? secrets : config)[f.key] = value;
@@ -323,7 +340,7 @@ export async function addDomain(hostname: string, kind: 'sending' | 'web'): Prom
       Object.assign(row, { dkim_selector: `mk${new Date().getFullYear()}`, dkim_public: publicKey.toString('base64'), dkim_private_enc: seal(privateKey) });
     }
     const { data, error } = await service().from('mk_domains').insert(row).select('id').single();
-    if (error) throw new Refused(error.code === '23505' ? 'This domain has already been added.' : error.message);
+    if (error) throw new Refused(error.code === '23505' ? 'You have already added this domain.' : error.message);
     await audit(m, 'Added a domain', host);
     refresh();
     return (data as { id: string }).id;
@@ -336,7 +353,9 @@ export async function checkDomain(id: string): Promise<Result<boolean>> {
     let verified: boolean;
     let checks: unknown;
     if (d.kind === 'sending') { const connection = await connectionFor(m.workspace.id, 'email'); const r = await checkSendingDomain(d, connection?.id ?? 'smtp'); verified = r.verified; checks = { records: r.checks }; }
-    else { const r = await checkWebDomain(d.hostname, new URL(siteUrl()).hostname); verified = r.verified; checks = { found: r.found }; }
+    else { const r = await checkWebDomain(d, new URL(siteUrl()).hostname); verified = r.verified; checks = { found: r.found, proven: r.proven }; }
+    // Whoever can publish the record now is the owner now, so an earlier proof by another workspace ends.
+    if (verified) await must(service().from('mk_domains').update({ status: 'failed', checked_at: new Date().toISOString() }).eq('hostname', d.hostname).eq('kind', d.kind).eq('status', 'verified').neq('id', id).select('id'));
     await must(service().from('mk_domains').update({ status: verified ? 'verified' : 'failed', checks, checked_at: new Date().toISOString() }).eq('id', id).select('id'));
     refresh();
     return verified;
@@ -569,7 +588,7 @@ export async function savePlan(id: string, values: { price_cents?: number; strip
   });
 }
 export async function runWorkerNow(): Promise<Result<string>> {
-  return operate(async () => { const r = await tick(20_000); refresh(); return `${r.sent} sent, ${r.failed} failed, ${r.runs} journey steps, ${r.events} events${r.errors.length ? `. Problems: ${r.errors.join('; ')}` : ''}.`; });
+  return operate(async () => { const r = await tick(20_000); refresh(); return `${r.sent} sent, ${r.failed} failed, ${r.runs} journey steps, ${r.events} events${r.errors.length + r.problems.length ? `. Problems: ${[...r.errors, ...r.problems].join('; ')}` : ''}.`; });
 }
 export async function allowanceLeft(): Promise<Result<number | null>> { return act('viewer', async (m) => emailsLeft(await rpc<Allowance>('mk_allowance', { ws: m.workspace.id }))); }
 

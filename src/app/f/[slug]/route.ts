@@ -28,10 +28,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   if (new URL(request.url).searchParams.has('config')) return found ? Response.json({ kind: found.form.kind, popup: found.form.settings.popup ?? {}, title: found.form.content.heading || found.form.name }, { headers: cors }) : Response.json({ error: 'closed' }, { status: 404, headers: cors });
   if (!found) return gone();
   const { form, workspace } = found;
-  const saved = new RegExp(`mkv_${form.slug}=([ab])`).exec(request.headers.get('cookie') ?? '')?.[1];
+  const saved = new RegExp(`mkv_${form.id}=([ab])`).exec(request.headers.get('cookie') ?? '')?.[1];
   const variant = form.variant ? pickVariant(form.variant.split, saved) : 'a';
   if (!isScanner(request.headers.get('user-agent'))) await rpc('mk_count', { ws: workspace.id, p_entity: form.id, p_variant: variant, p_views: 1, p_conversions: 0 });
-  return page(form, contentFor(form, variant), formHtml(form, variant), 200, form.variant ? `mkv_${form.slug}=${variant}; Path=/; Max-Age=2592000; SameSite=Lax; Secure; HttpOnly` : undefined);
+  return page(form, contentFor(form, variant), formHtml(form, variant), 200, form.variant ? `mkv_${form.id}=${variant}; Path=/; Max-Age=2592000; SameSite=Lax; Secure; HttpOnly` : undefined);
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {

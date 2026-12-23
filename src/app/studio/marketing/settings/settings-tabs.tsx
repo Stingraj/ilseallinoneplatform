@@ -13,7 +13,7 @@ import type { Role, Workspace } from '@/lib/marketing/types';
 
 export interface Member { user_id: string; email: string; role: Role; created_at: string }
 export interface Invite { id: string; email: string; role: Role; expires_at: string }
-export interface Domain { id: string; hostname: string; kind: 'sending' | 'web'; status: string; verify_token: string; checks: { records?: DnsCheck[]; found?: string } | null; checked_at: string | null }
+export interface Domain { id: string; hostname: string; kind: 'sending' | 'web'; status: string; verify_token: string; checks: { records?: DnsCheck[]; found?: string; proven?: boolean } | null; checked_at: string | null }
 export interface LogRow { id: string; actor_email: string | null; action: string; target: string | null; created_at: string }
 interface Props { workspace: Omit<Workspace, 'tracking_key'>; trackingKey: string; role: Role; me: string; site: string; emailService: string | null; whiteLabel: boolean; members: Member[]; invites: Invite[]; domains: Domain[]; log: LogRow[]; timezones: string[] }
 const TABS = [['general', 'General'], ['brand', 'Brand'], ['rules', 'Sending rules'], ['domains', 'Domains'], ['team', 'Team'], ['website', 'Website'], ['privacy', 'Privacy'], ['log', 'Activity']] as const;
@@ -126,7 +126,7 @@ function Domains({ domains, site, emailService, role }: Props) {
               {emailService && !['smtp', 'test'].includes(emailService) && <p className="text-sm text-slate-600">DKIM is set up at {({ resend: 'Resend', ses: 'Amazon SES', postal: 'Postal', n8n_email: 'the service your workflow uses' } as Record<string, string>)[emailService] ?? emailService}. Add their records too.</p>}
             </div>
           ) : (
-            <div className="space-y-3 text-sm text-slate-700"><p>1. Add this domain to the project at your hosting company (in Vercel: Settings, Domains).</p><p>2. Point it there with a CNAME record:</p><CopyText value={`${d.hostname}  CNAME  ${target}`} />{d.checks?.found && <p className="text-xs text-slate-500">Found now: {d.checks.found}</p>}<p className="flex items-center gap-1.5"><Globe className="h-4 w-4" aria-hidden /> Then choose this domain in the settings of a landing page.</p></div>
+            <div className="space-y-3 text-sm text-slate-700"><p>1. Add this domain to the project at your hosting company (in Vercel: Settings, Domains).</p><p>2. Point it there with a CNAME record:</p><CopyText value={`${d.hostname}  CNAME  ${target}`} />{d.checks?.found && <p className="text-xs text-slate-500">Found now: {d.checks.found}</p>}<p className="flex items-center gap-2">3. Prove that it is yours with a TXT record:{d.checks?.proven && <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-label="In place" />}</p><CopyText value={`_mk-verify.${d.hostname}`} label="Copy the name" /><CopyText value={d.verify_token} label="Copy the value" /><p className="flex items-center gap-1.5"><Globe className="h-4 w-4" aria-hidden /> Press “Check again”, then choose this domain in the settings of a landing page.</p></div>
           )}
         </Panel>
       ))}

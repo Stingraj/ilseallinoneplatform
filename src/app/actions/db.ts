@@ -1,6 +1,5 @@
 'use server';
 
-import { createClient as createServerClient } from '@/lib/supabase/server';
 import { getOwnerClient } from '@/lib/auth/require-owner';
 import { revalidatePath } from 'next/cache';
 import { v4 as uuidv4 } from 'uuid';
@@ -500,8 +499,10 @@ export async function updateSaleAction(data: UpdateSaleData) {
 // 9. Get Artist Profile
 export async function getArtistProfileAction() {
   try {
-    const supabase = await createServerClient();
-    const { data, error } = await supabase
+    // It holds the private email, phone number and studio address, so it is only for the owner.
+    const owner = await getAuthenticatedDashboardClient();
+    if (!owner.client) return { success: false, error: owner.error };
+    const { data, error } = await owner.client
       .from('artist_profile')
       .select('*')
       .order('updated_at', { ascending: false })

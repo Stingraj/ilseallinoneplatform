@@ -30,7 +30,13 @@ export async function checkSendingDomain(domain: { hostname: string; verify_toke
   return { verified: checks.every((c) => c.ok || !c.required), checks };
 }
 
-export async function checkWebDomain(hostname: string, target: string): Promise<{ verified: boolean; found: string }> {
+/** Pointing here is not proof: a customer may have connected a name that nobody has claimed yet. The TXT record is. */
+export async function checkWebDomain(domain: { hostname: string; verify_token: string }, target: string, read: ReadTxt = readTxt, points = pointsHere): Promise<{ verified: boolean; found: string; proven: boolean }> {
+  const [proof, address] = await Promise.all([read(`_mk-verify.${domain.hostname}`), points(domain.hostname, target)]);
+  const proven = proof.includes(domain.verify_token);
+  return { verified: proven && address.verified, found: address.found, proven };
+}
+async function pointsHere(hostname: string, target: string): Promise<{ verified: boolean; found: string }> {
   try {
     const names = (await resolver.resolveCname(hostname)).map((n) => n.replace(/\.$/, '').toLowerCase());
     return { verified: names.some((n) => n === target || n.endsWith('.vercel-dns.com') || /\.vercel-dns-\d+\.com$/.test(n)), found: names.join(', ') };
