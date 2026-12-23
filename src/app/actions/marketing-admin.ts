@@ -572,3 +572,24 @@ export async function runWorkerNow(): Promise<Result<string>> {
   return operate(async () => { const r = await tick(20_000); refresh(); return `${r.sent} sent, ${r.failed} failed, ${r.runs} journey steps, ${r.events} events${r.errors.length ? `. Problems: ${r.errors.join('; ')}` : ''}.`; });
 }
 export async function allowanceLeft(): Promise<Result<number | null>> { return act('viewer', async (m) => emailsLeft(await rpc<Allowance>('mk_allowance', { ws: m.workspace.id }))); }
+
+/** The platform's owner can offer one of their templates to every workspace. */
+export async function shareTemplate(id: string): Promise<Result> {
+  return act('editor', async (m) => {
+    if (!m.operator) throw new Refused('Only the platform’s owner can add to the marketplace.');
+    const [t] = await ask<{ name: string; category: string; description: string | null; kind: string; design: unknown; html: string | null; workspace_id: string }[]>(m.client.from('mk_templates').select('name, category, description, kind, design, html, workspace_id').eq('id', parse(ID, id)).eq('workspace_id', m.workspace.id));
+    if (!t) throw new Refused('This template is gone.');
+    await must(service().from('mk_templates').insert({ ...t, workspace_id: null }).select('id'));
+    await audit(m, 'Shared a template with every workspace', t.name);
+    refresh();
+    return undefined;
+  });
+}
+export async function unshareTemplate(id: string): Promise<Result> {
+  return act('editor', async (m) => {
+    if (!m.operator) throw new Refused('Only the platform’s owner can change the marketplace.');
+    await must(service().from('mk_templates').delete().eq('id', parse(ID, id)).is('workspace_id', null).select('id'));
+    refresh();
+    return undefined;
+  });
+}

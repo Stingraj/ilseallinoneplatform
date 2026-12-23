@@ -1,3 +1,4 @@
+import { rangeOf, type Overview } from '@/lib/marketing/reports';
 import { requireMarketing } from '@/lib/marketing/context';
 import { toCsv } from '@/lib/marketing/csv';
 import { likeOf } from '@/lib/marketing/export';
@@ -55,6 +56,12 @@ export async function GET(request: Request) {
     const { data: stats } = campaigns?.length ? await client.rpc('mk_campaign_stats', { p_ids: campaigns.map((c) => c.id) }) : { data: [] };
     const keys = ['recipients', 'delivered', 'opened', 'clicked', 'bounced', 'complained', 'unsubscribed', 'failed', 'opens_total', 'clicks_total', 'revenue'];
     return file(`campaigns-${today()}.csv`, 'text/csv; charset=utf-8', toCsv([['Campaign', 'Subject', 'Channel', 'Sent', ...keys], ...(campaigns ?? []).map((c) => { const s = ((stats ?? []) as Record<string, unknown>[]).find((x) => x.campaign_id === c.id && x.variant === null) ?? {}; return [c.name, c.subject, c.channel, c.started_at, ...keys.map((k) => s[k] ?? 0)]; })]));
+  }
+  if (what === 'daily') {
+    const range = rangeOf(params.get('days') ?? undefined);
+    const { data } = await client.rpc('mk_overview', { ws: w.id, p_from: range.from, p_to: range.to });
+    const keys = ['sent', 'opened', 'clicked', 'joined', 'left', 'revenue'] as const;
+    return file(`days-${today()}.csv`, 'text/csv; charset=utf-8', toCsv([['Day', ...keys], ...((data as Overview | null)?.series ?? []).map((d) => [d.day, ...keys.map((k) => d[k])])]));
   }
   if (what === 'answers') {
     const { data: form } = await client.from('mk_forms').select('id, name, fields').eq('id', params.get('id') ?? '').eq('workspace_id', w.id).maybeSingle();

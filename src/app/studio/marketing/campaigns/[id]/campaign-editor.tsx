@@ -16,6 +16,7 @@ import { useResources } from '@/components/marketing/resources';
 import { compact } from '@/components/marketing/style';
 import { AreaField, Btn, CheckField, ConfirmBtn, IconBtn, Panel, Segmented, SelectField, TextField, useAct } from '@/components/marketing/ui';
 import { emptyDesign } from '@/lib/marketing/design';
+import { fromLocal } from '@/lib/marketing/zones';
 import type { AbVariant, Campaign, Design } from '@/lib/marketing/types';
 
 const LANGUAGES = [['no', 'Norwegian'], ['da', 'Danish'], ['sv', 'Swedish'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['it', 'Italian'], ['nl', 'Dutch'], ['pt', 'Portuguese'], ['pl', 'Polish'], ['ja', 'Japanese'], ['zh', 'Chinese'], ['en', 'English']];
@@ -224,7 +225,7 @@ function SendPanel({ id, rss, channel, me, left, count, flush, input, canEdit }:
   const check = () => run(async () => { if (!(await flush())) return { ok: false as const, error: 'Your last changes could not be saved yet.' }; return campaignProblems(id); }, { then: setProblems });
   const launch = () => run(async () => {
     if (!(await flush())) return { ok: false as const, error: 'Your last changes could not be saved yet.' };
-    return launchCampaign(id, later && !rss ? new Date(at).toISOString() : null); // the page then shows the report, because the campaign is no longer a draft
+    return launchCampaign(id, later && !rss ? fromLocal(at, timezone) : null); // the page then shows the report, because the campaign is no longer a draft
   }, { done: (r) => (r.status === 'scheduled' ? 'Scheduled.' : `On its way to ${r.queued} ${r.queued === 1 ? 'person' : 'people'}.`), failed: (error) => { toast.error(error); check(); } });
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -240,7 +241,7 @@ function SendPanel({ id, rss, channel, me, left, count, flush, input, canEdit }:
       </Panel>
       <Panel title={rss ? 'Switch it on' : 'Send'} className="lg:col-span-2">
         {!rss && <div className="mb-4"><Segmented label="When" value={later ? 'later' : 'now'} onChange={(v) => setLater(v === 'later')} options={[{ value: 'now', label: 'Now' }, { value: 'later', label: 'Later' }]} /></div>}
-        {later && !rss && <div className="mb-4 max-w-xs"><TextField label="Date and time" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} hint={`In the time of this computer. Your workspace uses ${timezone}.`} /></div>}
+        {later && !rss && <div className="mb-4 max-w-xs"><TextField label="Date and time" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} hint={`${timezone.replace(/_/g, ' ')} time`} /></div>}
         <div className="flex flex-wrap items-center gap-4">
           <ConfirmBtn variant="primary" busy={busy} disabled={!canEdit || (later && !rss && !at)} title={rss ? 'Start sending new posts?' : later ? 'Schedule this campaign?' : 'Send it now?'} confirm={rss ? 'Start' : later ? 'Schedule' : 'Send now'} onConfirm={launch}
             text={rss ? 'New posts go to this audience by themselves until you pause it.' : `${count === null ? 'It' : `It goes to ${compact(count)} ${count === 1 ? 'person' : 'people'} and`} cannot be taken back once it is sent.${later ? ' You can still cancel until then.' : ''}`}>

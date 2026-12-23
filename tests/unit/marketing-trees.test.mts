@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { copyStep, createStep, gapOf, insertStep, moveStep, removeStep } from '../../src/lib/marketing/steps.ts';
 import { ROOT, findBlock, fits, insertBlock, moveBlock, placeOf, removeBlock, replaceBlock } from '../../src/lib/marketing/blocks.ts';
+import { fromLocal, toLocal } from '../../src/lib/marketing/zones.ts';
 import { likeOf } from '../../src/lib/marketing/export.ts';
 import type { Block, Step } from '../../src/lib/marketing/types.ts';
 
@@ -60,4 +61,14 @@ test('blocks: find and change one inside a column', () => {
 test('search text cannot break out of a filter', () => {
   for (const nasty of ['a,b', 'x")', '50%', 'under_score', 'back\\slash', 'or(id.eq.1)']) assert.match(likeOf(nasty), /^"%[\s\S]*%"$/);
   assert.equal(likeOf('50%'), '"%50\\\\%%"');
+});
+
+test('times are read in the time zone of the workspace, also around the clock change', () => {
+  assert.equal(fromLocal('2027-05-12T18:00', 'Europe/Oslo'), '2027-05-12T16:00:00.000Z');
+  assert.equal(fromLocal('2027-01-12T18:00', 'America/New_York'), '2027-01-12T23:00:00.000Z');
+  assert.equal(toLocal('2027-01-12T23:00:00Z', 'America/New_York'), '2027-01-12T18:00');
+  assert.equal(fromLocal('2027-03-28T02:30', 'Europe/Oslo'), '2027-03-28T01:30:00.000Z'); // skipped: 03:30 summer time
+  assert.equal(fromLocal('2027-10-31T02:30', 'Europe/Oslo'), '2027-10-31T00:30:00.000Z'); // happens twice: the first one
+  assert.equal(fromLocal('2027-06-01T00:15', 'Pacific/Auckland'), '2027-05-31T12:15:00.000Z');
+  assert.equal(toLocal('2027-06-01T00:00:00Z', 'UTC'), '2027-06-01T00:00');
 });
