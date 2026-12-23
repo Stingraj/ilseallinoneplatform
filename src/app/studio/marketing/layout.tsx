@@ -5,6 +5,7 @@ import { marketingSession } from '@/lib/marketing/context';
 import { WorkspaceSwitcher } from '@/components/marketing/workspace-switcher';
 import { SetupNotice } from '@/components/studio/setup-notice';
 import { engineReady } from '@/lib/marketing/db';
+import { minutesSince } from '@/lib/marketing/reports';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
   const { workspace, workspaces, client, operator } = session.marketing;
   const [{ data: email }, { data: beat }] = await Promise.all([client.from('mk_connections').select('config').eq('workspace_id', workspace.id).eq('provider', 'email').maybeSingle(), operator && engineReady() ? import('@/lib/marketing/db').then(({ service }) => service().from('mk_heartbeat').select('ran_at').eq('id', 'worker').maybeSingle()) : Promise.resolve({ data: null })]);
   const practice = (email?.config as { kind?: string } | undefined)?.kind === 'test';
-  const late = operator && engineReady() && (!beat || Date.now() - new Date((beat as { ran_at: string }).ran_at).getTime() > 15 * 60_000);
+  const late = operator && engineReady() && (!beat || minutesSince((beat as { ran_at: string }).ran_at) > 15);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3 text-sm">

@@ -138,3 +138,10 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Text inside the marketing editor's canvas. The sent email gets the same spacing written onto each element. */
+.mk-canvas-text p { margin: 0 0 14px; }
+.mk-canvas-text ul { list-style: disc; margin: 0 0 14px; padding-left: 22px; }
+.mk-canvas-text ol { list-style: decimal; margin: 0 0 14px; padding-left: 22px; }
+.mk-canvas-text a { text-decoration: underline; }
+.mk-canvas-text :is(p, ul, ol):last-child { margin-bottom: 0; }

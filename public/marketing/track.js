@@ -1,6 +1,7 @@
 /*
  * Website activity for people who came from one of your messages. Nobody else is followed: without the signed token
  * from a message link nothing is stored or sent. Global Privacy Control and Do Not Track are respected.
+ * With data-consent="wait" nothing is stored or sent either until your cookie banner calls mk.consent(true).
  * <script async src="…/marketing/track.js" data-key="your-tracking-key"></script>
  */
 (function () {
@@ -11,13 +12,14 @@
   var key = script.getAttribute('data-key');
   var quiet = navigator.globalPrivacyControl || navigator.doNotTrack === '1';
   var name = 'mk-visitor';
+  var held = null; // the visitor token while consent is still open
   function read() { try { return localStorage.getItem(name); } catch (e) { return null; } }
   function write(value) { try { if (value) localStorage.setItem(name, value); else localStorage.removeItem(name); } catch (e) { /* private mode */ } }
 
   var here = new URL(location.href);
   var token = here.searchParams.get('mk');
   if (token) {
-    if (!quiet) write(token);
+    if (!quiet) { if (script.getAttribute('data-consent') === 'wait' && !read()) held = token; else write(token); }
     here.searchParams.delete('mk'); // so a copied address does not carry someone's identity
     history.replaceState(history.state, '', here.pathname + here.search + here.hash);
   }
@@ -51,5 +53,5 @@
     subscribe().then(function (ok) { button.textContent = ok ? 'Notifications are on' : 'That did not work'; button.disabled = ok; }, function (error) { button.textContent = error.message; });
   });
 
-  window.mk = { track: function (event, data) { return send('custom', Object.assign({}, data, { name: String(event) })); }, cart: function (cart) { return send('cart', cart); }, push: subscribe, forget: function () { write(null); } };
+  window.mk = { track: function (event, data) { return send('custom', Object.assign({}, data, { name: String(event) })); }, cart: function (cart) { return send('cart', cart); }, push: subscribe, forget: function () { write(null); }, consent: function (yes) { if (yes && held && !quiet) { write(held); view(); } if (!yes) write(null); held = null; } };
 })();

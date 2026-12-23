@@ -15,6 +15,8 @@ export function rangeOf(days: string | undefined) {
   const from = new Date(to.getTime() - n * 86400_000);
   return { days: n, from: from.toISOString(), to: to.toISOString(), before: new Date(from.getTime() - n * 86400_000).toISOString() };
 }
+export const daysAgo = (days: number) => new Date(Date.now() - days * 86400_000).toISOString();
+export const minutesSince = (iso: string) => (Date.now() - new Date(iso).getTime()) / 60_000;
 export const dayLabel = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(iso));
 
 /** Long ranges are shown per week, so a year is 52 readable points instead of 365. */
@@ -47,3 +49,6 @@ export function adviceFrom(now: Overview, campaigns: (Pick<Campaign, 'id' | 'nam
   if (!extra.forms) out.push({ text: 'You have no live sign-up form, so your audience can only grow by hand.', href: '/studio/marketing/forms', action: 'Make a form' });
   return out.slice(0, 4);
 }
+
+const regions = new Intl.DisplayNames(['en'], { type: 'region' });
+export const countryName = (code: string) => { try { return /^[A-Z]{2}$/.test(code) ? regions.of(code) ?? code : code; } catch { return code; } };

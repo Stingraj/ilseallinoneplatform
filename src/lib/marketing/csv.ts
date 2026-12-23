@@ -32,8 +32,8 @@ const cell = (value: unknown) => {
 export const toCsv = (rows: unknown[][]) => `\uFEFF${rows.map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`;
 
 const GUESSES: [RegExp, string][] = [
-  [/^e-?mail( address)?$/i, 'email'], [/^(first|given)[ _]?name$|^fname$/i, 'first_name'], [/^(last|family)[ _]?name$|^lname$|^surname$/i, 'last_name'],
-  [/^(phone|mobile|tel|sms)( number| phone)?$/i, 'phone'], [/^(birthday|date of birth|dob)$/i, 'birthday'], [/^country( code)?$|^cc$/i, 'country'], [/^city$/i, 'city'],
-  [/^(language|locale)$/i, 'language'], [/^tags?$/i, 'tags'], [/^notes?$/i, 'notes'],
+  [/^e-?mail([ _-]?address)?$|^epost$/i, 'email'], [/^(first|given|for)[ _-]?name$|^fname$|^fornavn$|^vorname$|^pr[ée]nom$/i, 'first_name'], [/^(last|family)[ _-]?name$|^lname$|^surname$|^etternavn$|^nachname$/i, 'last_name'],
+  [/^(full[ _-]?)?name$|^navn$/i, 'full_name'], [/^(phone|mobile|tel|telefon|sms)([ _-]?(number|phone))?$/i, 'phone'], [/^(birthday|birthdate|date of birth|dob|bursdag)$/i, 'birthday'], [/^country([ _-]?code)?$|^cc$/i, 'country'], [/^city$|^town$/i, 'city'],
+  [/^(language|locale)$/i, 'language'], [/^tags?$/i, 'tags'],
 ];
 export const guessColumn = (header: string): string => GUESSES.find(([pattern]) => pattern.test(header.trim()))?.[1] ?? '';

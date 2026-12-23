@@ -6,14 +6,14 @@ import { LineChart, Stat } from '@/components/marketing/charts';
 import { buttonClass, cash, compact, percent } from '@/components/marketing/style';
 import { Panel, Status } from '@/components/marketing/ui';
 import { requireMarketing } from '@/lib/marketing/context';
-import { adviceFrom, condense, dayLabel, rangeOf, type CampaignStats, type Overview } from '@/lib/marketing/reports';
+import { adviceFrom, condense, dayLabel, daysAgo, rangeOf, type CampaignStats, type Overview } from '@/lib/marketing/reports';
 import type { Campaign } from '@/lib/marketing/types';
 
 export default async function MarketingHome({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { client, workspace: w } = await requireMarketing();
   const { error } = await searchParams;
   const range = rangeOf('30');
-  const since = new Date(Date.now() - 120 * 86400_000).toISOString();
+  const since = daysAgo(120);
   const [now, before, recent, journeys, forms, connection, quiet] = await Promise.all([
     client.rpc('mk_overview', { ws: w.id, p_from: range.from, p_to: range.to }), client.rpc('mk_overview', { ws: w.id, p_from: range.before, p_to: range.from }),
     client.from('mk_campaigns').select('id, name, subject, channel, status, started_at, schedule_at, updated_at').eq('workspace_id', w.id).is('archived_at', null).order('updated_at', { ascending: false }).limit(20),
