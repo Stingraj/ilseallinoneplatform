@@ -155,7 +155,7 @@ export function DesignEditor({ design, onChange, kind, preview, previewBar, prev
         {mode !== 'edit' ? <Preview key={`${mode}${previewKey}`} width={mode === 'mobile' ? 375 : kind === 'page' ? 1100 : 720} load={() => preview(design)} /> : (
           <div className="grid lg:h-[calc(100vh-11rem)] lg:min-h-[560px] lg:grid-cols-[212px_minmax(0,1fr)_304px]">
             <aside aria-label="Blocks" className="border-b border-slate-200 bg-slate-50 p-3 lg:overflow-y-auto lg:border-b-0 lg:border-r">
-              <div className="flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-2 lg:overflow-visible">
+              <div className="flex gap-2 relative overflow-x-auto pb-1 lg:grid lg:grid-cols-2 lg:overflow-visible">
                 {BLOCKS.filter((b) => b.for.includes(kind)).map((b) => <PaletteItem key={b.type} id={`new:${b.type}`} data={{ kind: 'new', type: b.type }} icon={ICONS[b.type]} name={b.name} hint={b.hint} onAdd={() => add(createBlock(b.type))} />)}
               </div>
               {savedBlocks.length > 0 && (

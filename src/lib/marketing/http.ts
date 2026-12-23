@@ -26,7 +26,7 @@ function messageOf(body: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function api<T = Record<string, unknown>>(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; json?: unknown; form?: Record<string, string>; timeoutMs?: number } = {}): Promise<{ data: T; headers: Headers; status: number }> {
+export async function api<T = Record<string, unknown>>(url: string, init: { method?: string; headers?: Record<string, string>; body?: string | Uint8Array<ArrayBuffer>; json?: unknown; form?: Record<string, string>; timeoutMs?: number } = {}): Promise<{ data: T; headers: Headers; status: number }> {
   const { json, form, timeoutMs = 20_000, headers = {}, ...rest } = init;
   const body = json !== undefined ? JSON.stringify(json) : form ? new URLSearchParams(form).toString() : rest.body;
   let response: Response;

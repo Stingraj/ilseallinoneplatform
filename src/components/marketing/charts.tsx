@@ -98,8 +98,8 @@ export function BarList({ title, unit, rows, format = compact, empty = 'Nothing 
   return (
     <Frame title={title} table={{ head: ['Name', unit], rows: rows.map((r) => [r.name, format(r.value)]) }}>
       <ul className="space-y-2.5">
-        {all.map((r) => (
-          <li key={r.name} tabIndex={0} title={`${r.name}: ${format(r.value)} ${unit.toLowerCase()}${'note' in r && r.note ? ` · ${r.note}` : ''}`} className="group rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-900">
+        {all.map((r, i) => (
+          <li key={`${i} ${r.name}`} tabIndex={0} title={`${r.name}: ${format(r.value)} ${unit.toLowerCase()}${'note' in r && r.note ? ` · ${r.note}` : ''}`} className="group rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-900">
             <div className="truncate text-[13px] text-slate-700">{'href' in r && r.href ? <a href={r.href} target="_blank" rel="noopener noreferrer" className="hover:underline">{r.name}</a> : r.name}{'note' in r && r.note && <span className="text-slate-500"> · {r.note}</span>}</div>
             <div className="mt-1 flex items-center gap-2">
               <span className="h-3 min-w-[3px] rounded-r-[4px] transition-[filter] group-hover:brightness-90" style={{ width: `${(r.value / max) * 82}%`, background: SERIES[0] }} aria-hidden />

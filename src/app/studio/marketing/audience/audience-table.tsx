@@ -28,7 +28,7 @@ export function AudienceTable({ contacts, currency, mayEdit }: { contacts: Conta
           <ConfirmBtn small variant="ghost" busy={busy} title={`Unsubscribe ${picked.length} ${picked.length === 1 ? 'person' : 'people'}?`} text="They get no more marketing emails. Only they can sign up again." confirm="Unsubscribe" onConfirm={() => run(() => bulkContacts(picked, { type: 'unsubscribe' }), done)}>Unsubscribe</ConfirmBtn>
         </form>
       )}
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="border-b border-slate-200 text-left text-xs text-slate-600"><tr>
             {mayEdit && <th className="w-10 py-3 pl-4"><input type="checkbox" aria-label="Choose everyone on this page" checked={picked.length === contacts.length} onChange={(e) => setChosen(e.target.checked ? contacts.map((c) => c.id) : [])} className="h-4 w-4 accent-slate-900" /></th>}

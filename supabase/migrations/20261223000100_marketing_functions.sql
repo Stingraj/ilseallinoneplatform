@@ -905,6 +905,19 @@ language sql stable set search_path = public as $$
     'messages', (select coalesce(jsonb_object_agg(step_id, jsonb_build_object('sent', sent, 'opened', opened, 'clicked', clicked)), '{}') from (select step_id, count(sent_at) as sent, count(opened_at) as opened, count(clicked_at) as clicked from public.mk_messages where automation_id = p_automation and step_id is not null group by 1) x));
 $$;
 
+/* Adds and removes tags in one step, so that a person and a journey working on the same contact never undo each other. */
+create function public.mk_retag(ws uuid, p_ids uuid[], p_add text[], p_remove text[]) returns integer
+language plpgsql set search_path = public as $$
+declare n integer;
+begin
+  update public.mk_contacts c set updated_at = now(),
+    tags = (select coalesce(array_agg(distinct t order by t), '{}') from unnest(c.tags || coalesce(p_add, '{}')) t where t <> '' and t <> all (coalesce(p_remove, '{}')))
+  where c.workspace_id = ws and c.id = any (p_ids);
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
 create function public.mk_tag_counts(ws uuid) returns table (tag text, people bigint)
 language sql stable set search_path = public as $$ select t, count(*) from public.mk_contacts c, unnest(c.tags) t where c.workspace_id = ws group by t order by 2 desc, 1 limit 500; $$;
 

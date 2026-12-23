@@ -248,7 +248,12 @@ async function perform(step: Step, run: Run, contact: Contact, context: Record<s
       return branch(Boolean(context._happened), context._happened ? 'yes' : 'no');
     case 'condition': { const yes = await rpc<boolean>('mk_contact_matches', { p_contact: contact.id, rules: c.rules as RuleGroup }); return branch(yes, yes ? 'yes' : 'no'); }
     case 'split': { const yes = Math.random() * 100 < (Number(c.percent) || 50); return branch(yes, yes ? 'yes' : 'no'); }
-    case 'tag': { const tag = String(c.tag).trim(); await save({ tags: c.action === 'remove' ? contact.tags.filter((t) => t !== tag) : [...new Set([...contact.tags, tag])].sort() }); return { outcome: 'done' }; }
+    case 'tag': {
+      const tag = String(c.tag).trim();
+      await rpc('mk_retag', { ws: run.workspace_id, p_ids: [contact.id], p_add: c.action === 'remove' ? [] : [tag], p_remove: c.action === 'remove' ? [tag] : [] });
+      contact.tags = c.action === 'remove' ? contact.tags.filter((t) => t !== tag) : [...new Set([...contact.tags, tag])];
+      return { outcome: 'done' };
+    }
     case 'list': {
       const list = await must<{ id: string } | null>(service().from('mk_lists').select('id').eq('workspace_id', run.workspace_id).eq('id', String(c.list_id)).maybeSingle());
       if (!list) return { outcome: 'skipped: list was deleted' };
@@ -293,7 +298,9 @@ export async function publishDuePosts(): Promise<number> {
       try {
         const connection = await connectionFor(post.workspace_id, network);
         if (!connection) throw new Error('Not connected.');
-        results[network] = { id: await publishPost(network, connection.credentials, post) };
+        const id = await publishPost(network, connection.credentials, post);
+        if (!id) throw new Error('The network did not confirm this post. Look there before you try again, so it is not published twice.');
+        results[network] = { id };
       } catch (error) { results[network] = { error: (error as Error).message.slice(0, 300) }; }
     }
     const good = post.networks.filter((n) => results[n]?.id).length;

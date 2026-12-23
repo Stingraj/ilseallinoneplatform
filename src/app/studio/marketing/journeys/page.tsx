@@ -18,7 +18,7 @@ export default async function JourneysPage() {
     <div className="space-y-6">
       <PageHeader title="Journeys" description="Messages that send themselves when something happens: a sign-up, a purchase, a birthday." actions={role !== 'viewer' && <Link href="/studio/marketing/journeys/new" className={buttonClass()}><Plus className="h-4 w-4" aria-hidden /> New journey</Link>} />
       {!journeys.length ? <EmptyState icon={Workflow} title="No journeys yet" action={role !== 'viewer' && <Link href="/studio/marketing/journeys/new" className={buttonClass()}>Start from a recipe</Link>}>A welcome series is a good first one. It greets every new subscriber while you work.</EmptyState> : (
-        <div className="studio-card overflow-x-auto">
+        <div className="studio-card relative overflow-x-auto">
           <table className="w-full min-w-[680px] text-sm">
             <thead className="border-b border-slate-200 text-left text-xs text-slate-600"><tr>{['Journey', 'Status', 'Steps', 'In it now', 'Entered', 'Changed'].map((h) => <th key={h} scope="col" className="px-4 py-3 font-semibold">{h}</th>)}<th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody className="divide-y divide-slate-100">

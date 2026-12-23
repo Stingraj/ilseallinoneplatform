@@ -36,7 +36,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       {!campaigns.length ? (
         <EmptyState icon={Mail} title={filtered ? 'Nothing matches' : 'No campaigns yet'} action={!filtered && role !== 'viewer' && <Link href="/studio/marketing/campaigns/new" className={buttonClass()}>Create a campaign</Link>}>{filtered ? 'Try another word or status.' : 'Pick a template, write your text and choose who gets it.'}</EmptyState>
       ) : (
-        <div className="studio-card overflow-x-auto">
+        <div className="studio-card relative overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="border-b border-slate-200 text-left text-xs text-slate-600"><tr><th scope="col" className="px-5 py-3 font-semibold">Campaign</th><th scope="col" className="px-3 py-3 font-semibold">Status</th><th scope="col" className="px-3 py-3 text-right font-semibold">Sent</th><th scope="col" className="px-3 py-3 text-right font-semibold">Opened</th><th scope="col" className="px-3 py-3 text-right font-semibold">Clicked</th><th scope="col" className="px-3 py-3"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody className="divide-y divide-slate-100">

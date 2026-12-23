@@ -53,7 +53,7 @@ export function checkUrl(input: string): URL {
   return url;
 }
 
-export interface SafeResponse { status: number; headers: IncomingMessage['headers']; body: string; url: string }
+export interface SafeResponse { status: number; headers: IncomingMessage['headers']; body: string; /** The same answer unread, for pictures. */ bytes: Buffer; url: string }
 
 export async function safeFetch(input: string, options: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number; maxBytes?: number; redirects?: number } = {}): Promise<SafeResponse> {
   const url = checkUrl(input);
@@ -68,7 +68,7 @@ export async function safeFetch(input: string, options: { method?: string; heade
         if (size > maxBytes) { res.destroy(new Error('The response is too large.')); return; }
         chunks.push(chunk);
       });
-      res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks).toString('utf8'), url: url.href }));
+      res.on('end', () => { const bytes = Buffer.concat(chunks); resolve({ status: res.statusCode ?? 0, headers: res.headers, body: bytes.toString('utf8'), bytes, url: url.href }); });
       res.on('error', reject);
     });
     req.on('error', reject);

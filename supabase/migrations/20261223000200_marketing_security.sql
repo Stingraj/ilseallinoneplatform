@@ -133,7 +133,7 @@ begin
     execute format('grant execute on function %s to service_role', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in (
-    'mk_role', 'mk_can', 'mk_num', 'mk_ts', 'mk_rule_sql', 'mk_segment_count', 'mk_segment_contacts', 'mk_contact_matches', 'mk_audience_sql', 'mk_audience_count', 'mk_recommend',
+    'mk_role', 'mk_can', 'mk_retag', 'mk_num', 'mk_ts', 'mk_rule_sql', 'mk_segment_count', 'mk_segment_contacts', 'mk_contact_matches', 'mk_audience_sql', 'mk_audience_count', 'mk_recommend',
     'mk_merge_contacts', 'mk_duplicates', 'mk_erase_contact', 'mk_campaign_stats', 'mk_campaign_breakdown', 'mk_overview', 'mk_automation_stats', 'mk_tag_counts', 'mk_import_contacts') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;

@@ -177,10 +177,10 @@ export async function importContacts(rows: Record<string, unknown>[], options: {
 export async function bulkContacts(ids: string[], change: { type: 'tag' | 'untag' | 'list' | 'unlist' | 'unsubscribe'; value?: string }): Promise<Result<number>> {
   return act('editor', async (m) => {
     const wanted = parse(z.array(ID).min(1, 'Choose at least one contact.').max(500), ids);
-    const people = await ask<Pick<Contact, 'id' | 'tags' | 'status'>[]>(m.client.from('mk_contacts').select('id, tags, status').eq('workspace_id', m.workspace.id).in('id', wanted));
+    const people = await ask<Pick<Contact, 'id' | 'status'>[]>(m.client.from('mk_contacts').select('id, status').eq('workspace_id', m.workspace.id).in('id', wanted));
     const value = String(change.value ?? '').trim();
     if (change.type !== 'unsubscribe' && !value) throw new Refused('Choose a value.');
-    if (change.type === 'tag' || change.type === 'untag') for (const p of people) await ask(m.client.from('mk_contacts').update({ tags: change.type === 'tag' ? [...new Set([...p.tags, value.slice(0, 60)])].sort() : p.tags.filter((t) => t !== value), updated_at: new Date().toISOString() }).eq('id', p.id).select('id'));
+    if (change.type === 'tag' || change.type === 'untag') await ask(m.client.rpc('mk_retag', { ws: m.workspace.id, p_ids: people.map((p) => p.id), p_add: change.type === 'tag' ? [value.slice(0, 60)] : [], p_remove: change.type === 'untag' ? [value] : [] }));
     if (change.type === 'list') await ask(m.client.from('mk_list_members').upsert(people.map((p) => ({ list_id: value, contact_id: p.id, workspace_id: m.workspace.id })), { onConflict: 'list_id,contact_id', ignoreDuplicates: true }).select('list_id'));
     if (change.type === 'unlist') await ask(m.client.from('mk_list_members').delete().eq('list_id', value).in('contact_id', people.map((p) => p.id)).select('list_id'));
     if (change.type === 'unsubscribe') for (const p of people) if (p.status !== 'unsubscribed') await rpc('mk_opt_out', { p_contact: p.id, p_channel: 'email', p_reason: 'unsubscribe', p_note: `By ${m.user.email}` });

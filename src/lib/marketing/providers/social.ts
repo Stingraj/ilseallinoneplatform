@@ -1,4 +1,5 @@
 import { api, ProviderError } from '../http.ts';
+import { safeFetch } from '../url-guard.ts';
 import type { Credentials } from './email.ts';
 import { GRAPH } from './messaging.ts';
 
@@ -30,14 +31,26 @@ export async function publishPost(network: string, c: Credentials, post: SocialP
   }
   if (network === 'linkedin') {
     const version = /^\d{6}$/.test(process.env.LINKEDIN_VERSION ?? '') ? process.env.LINKEDIN_VERSION! : '202611';
+    const common = { ...token, 'linkedin-version': version, 'x-restli-protocol-version': '2.0.0' };
+    const picture = post.media_url ? await linkedInPicture(c.author, common, post.media_url) : null;
     const { headers } = await api('https://api.linkedin.com/rest/posts', {
-      headers: { ...token, 'linkedin-version': version, 'x-restli-protocol-version': '2.0.0' },
+      headers: common,
       // LinkedIn reads ( ) [ ] { } < > @ | ~ _ * and \ as formatting unless they are escaped.
-      json: { author: c.author, commentary: post.body.replace(/[\\|{}@[\]()<>#*_~]/g, (x) => `\\${x}`), visibility: 'PUBLIC', distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] }, lifecycleState: 'PUBLISHED', isReshareDisabledByAuthor: false, ...(post.link_url ? { content: { article: { source: post.link_url, title: post.body.split('\n')[0].slice(0, 100) || post.link_url } } } : {}) },
+      json: { author: c.author, commentary: [post.body, picture && post.link_url].filter(Boolean).join('\n\n').replace(/[\\|{}@[\]()<>#*_~]/g, (x) => `\\${x}`), visibility: 'PUBLIC', distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] }, lifecycleState: 'PUBLISHED', isReshareDisabledByAuthor: false, ...(picture ? { content: { media: { id: picture } } } : post.link_url ? { content: { article: { source: post.link_url, title: post.body.split('\n')[0].slice(0, 100) || post.link_url } } } : {}) },
     });
     return headers.get('x-restli-id') ?? 'published';
   }
   throw new ProviderError('This network is not supported.', { permanent: true });
+}
+
+/** LinkedIn does not fetch pictures itself: they are uploaded first, and the post then refers to them. */
+async function linkedInPicture(owner: string, headers: Record<string, string>, address: string): Promise<string> {
+  const file = await safeFetch(address, { maxBytes: 10_000_000, timeoutMs: 20_000 });
+  if (file.status !== 200 || !/^image\/(png|jpeg|gif)/.test(String(file.headers['content-type']))) throw new ProviderError('LinkedIn needs a PNG, JPEG or GIF picture on a public address.', { permanent: true });
+  const { data } = await api<{ value?: { uploadUrl: string; image: string } }>('https://api.linkedin.com/rest/images?action=initializeUpload', { headers, json: { initializeUploadRequest: { owner } } });
+  if (!data.value || !/^https:\/\/([\w-]+\.)*linkedin\.com\//.test(data.value.uploadUrl)) throw new ProviderError('LinkedIn did not accept the picture.');
+  await api(data.value.uploadUrl, { method: 'PUT', headers: { authorization: headers.authorization, 'content-type': 'application/octet-stream' }, body: new Uint8Array(file.bytes), timeoutMs: 60_000 });
+  return data.value.image;
 }
 
 export async function testSocial(network: string, c: Credentials): Promise<string> {

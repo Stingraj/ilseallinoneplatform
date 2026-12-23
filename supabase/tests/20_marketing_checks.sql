@@ -159,6 +159,8 @@ do $$ declare w uuid := (select id from t where k = 'rival'); a uuid; b uuid; m 
   perform public.mk_opt_out(b, 'email', 'bounce', m, 'mailbox does not exist');
   perform pg_temp.check((select status = 'bounced' and sent_at is not null from public.mk_messages where id = m), 'a message refused at the door counts in the bounce rate');
   perform pg_temp.check((select status from public.mk_contacts where id = b) = 'cleaned' and exists (select 1 from public.mk_suppressions s join public.mk_contacts c on c.email = s.address where c.id = b), 'a hard bounce cleans and suppresses');
+  perform public.mk_retag(w, array[a], array['x', 'y', 'x'], array['y']);
+  perform pg_temp.check((select 'x' = any (tags) and not 'y' = any (tags) from public.mk_contacts where id = a) and public.mk_retag(gen_random_uuid(), array[a], array['z'], null) = 0, 'tags change in one step, in their own workspace only');
   perform public.mk_merge_contacts(a, b);
   perform pg_temp.check(not exists (select 1 from public.mk_contacts where id = b) and exists (select 1 from public.mk_contacts where id = a), 'merge keeps one contact');
   insert into public.mk_contacts (workspace_id, email, first_name, last_name, created_at) values (w, 'jo.smith+news@gmail.com', 'Jo', 'Smith', now() - interval '1 day'), (w, 'josmith@gmail.com', 'J', 'S', now());

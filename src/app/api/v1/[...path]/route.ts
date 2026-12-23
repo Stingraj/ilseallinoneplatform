@@ -76,7 +76,8 @@ route('POST contacts', 'contacts', async ({ caller, ws, input }) => {
 route('PATCH contacts/:id', 'contacts', async ({ ws, id, input }) => {
   const contact = await one<Contact>('mk_contacts', '*', ws, id);
   const { tags_add: add = [], tags_remove: remove = [], fields: extra, unsubscribe, ...rest } = contactPatch.parse(input);
-  await must(service().from('mk_contacts').update({ ...rest, tags: [...new Set([...contact.tags, ...add])].filter((t) => !remove.includes(t)).sort(), fields: { ...contact.fields, ...extra }, updated_at: new Date().toISOString() }).eq('id', contact.id).select('id'));
+  await must(service().from('mk_contacts').update({ ...rest, fields: { ...contact.fields, ...extra }, updated_at: new Date().toISOString() }).eq('id', contact.id).select('id'));
+  if (add.length || remove.length) await rpc('mk_retag', { ws, p_ids: [contact.id], p_add: add, p_remove: remove });
   if (unsubscribe && contact.status === 'subscribed') await rpc('mk_opt_out', { p_contact: contact.id, p_channel: 'email', p_reason: 'unsubscribe', p_note: 'API' });
   return publicContact(await one<Contact>('mk_contacts', '*', ws, id));
 });

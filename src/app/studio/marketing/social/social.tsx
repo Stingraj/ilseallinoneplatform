@@ -68,7 +68,7 @@ export function Social({ posts, ready, month }: { posts: Post[]; ready: string[]
         {canEdit && <Btn className="ml-auto" onClick={() => setEdit({ ...BLANK, networks: ready })}><Plus className="h-4 w-4" aria-hidden /> New post</Btn>}
       </div>
       {view === 'calendar' ? (
-        <div className="studio-card overflow-x-auto"><div className="min-w-[760px]">
+        <div className="studio-card relative overflow-x-auto"><div className="min-w-[760px]">
           <div className="grid grid-cols-7 border-b border-slate-200 text-xs font-semibold text-slate-600">{DAYS.map((d) => <div key={d} className="px-3 py-2">{d}</div>)}</div>
           <div className="grid grid-cols-7">{cells.map((c) => (
             <div key={c} className={cn('min-h-[112px] border-b border-r border-slate-100 p-1.5', !c.startsWith(month) && 'bg-slate-50')}>

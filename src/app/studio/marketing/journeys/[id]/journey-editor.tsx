@@ -120,7 +120,7 @@ export function JourneyEditor({ journey, stats, people, me }: { journey: Automat
 
       {view === 'people' ? (
         <Panel>{!people.length ? <p className="text-sm text-slate-500">Nobody has entered this journey yet.</p> : (
-          <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="text-left text-xs text-slate-600"><tr>{['Person', 'Status', 'Where they are', 'Next step at', 'Entered'].map((h) => <th key={h} scope="col" className="py-2 pr-4 font-semibold">{h}</th>)}</tr></thead>
+          <div className="relative overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="text-left text-xs text-slate-600"><tr>{['Person', 'Status', 'Where they are', 'Next step at', 'Entered'].map((h) => <th key={h} scope="col" className="py-2 pr-4 font-semibold">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100">{people.map((p) => { const at = findStep(d.steps, p.step_id); return <tr key={p.id}><td className="py-2.5 pr-4 font-medium">{p.mk_contacts ? <Link className="hover:underline" href={`/studio/marketing/audience/${p.mk_contacts.id}`}>{personName(p.mk_contacts)}</Link> : 'Erased'}</td><td className="pr-4"><Status value={p.status} /></td><td className="pr-4 text-slate-600">{p.error ?? (p.status === 'active' ? (at ? STEP_INFO[at.type].name : 'Starting') : '')}</td><td className="pr-4 text-slate-600">{p.status === 'active' ? when(p.due_at, timezone) : ''}</td><td className="text-slate-600">{when(p.entered_at, timezone)}</td></tr>; })}</tbody></table></div>
         )}</Panel>
       ) : (
