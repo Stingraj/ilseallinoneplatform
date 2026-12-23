@@ -332,7 +332,7 @@ $$;
 create function public.mk_due_workspaces() returns table (workspace_id uuid, room integer)
 language sql stable security definer set search_path = public as $$
   select w.id, greatest(coalesce(public.mk_num(w.settings ->> 'rate_per_minute')::int, 600)
-      - (select count(*) from public.mk_messages s where s.workspace_id = w.id and s.sent_at > now() - interval '1 minute')::int, 0)
+      - (select count(*) from public.mk_messages s where s.workspace_id = w.id and (s.sent_at > now() - interval '1 minute' or (s.status = 'sending' and s.locked_until > now())))::int, 0)
   from public.mk_workspaces w
   where w.status = 'active' and exists (
     select 1 from public.mk_messages m where m.workspace_id = w.id and ((m.status = 'queued' and m.send_after <= now()) or (m.status = 'sending' and m.locked_until < now())));
