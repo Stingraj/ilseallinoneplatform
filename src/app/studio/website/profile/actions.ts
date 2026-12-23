@@ -3,15 +3,13 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { isStudioOwner } from '@/lib/auth/owner';
+import { signedIn } from '@/lib/auth/two-step';
 
 const PROFILE_ID = '00000000-0000-0000-0000-000000000001';
 
 export async function saveProfileAction(formData: FormData) {
   const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { user, error: authError } = await signedIn(supabase);
 
   if (authError) {
     throw new Error(`Unable to verify your Supabase session: ${authError.message}`);

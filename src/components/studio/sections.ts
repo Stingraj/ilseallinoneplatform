@@ -3,6 +3,7 @@ import {
   FileStack,
   Globe,
   Images,
+  KeyRound,
   LayoutDashboard,
   Mail,
   Users,
@@ -105,10 +106,14 @@ export const STUDIO_SECTIONS: StudioSection[] = [
   { key: 'tools', name: 'PDF & Tools', href: '/studio/tools', icon: FileStack, accent: '#C9B8F5', match: ['/studio/tools'] },
 ];
 
+/** Not in the menu's list: it is reached from the bottom of the menu, by everyone. */
+const ACCOUNT: StudioSection = { key: 'account', name: 'Your account', href: '/studio/account', icon: KeyRound, accent: '#CBD5E1', match: [] };
+
 /** People who only use the marketing platform see nothing else of the studio. */
 export const sectionsFor = (owner: boolean) => (owner ? STUDIO_SECTIONS : STUDIO_SECTIONS.filter((s) => s.key === 'marketing').map((s) => ({ ...s, links: s.links?.filter((l) => !l.ownerOnly) })));
 
 export function findSection(pathname: string): StudioSection {
+  if (pathname === ACCOUNT.href) return ACCOUNT;
   return (
     STUDIO_SECTIONS.find((section) => section.match.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) ??
     STUDIO_SECTIONS[0]

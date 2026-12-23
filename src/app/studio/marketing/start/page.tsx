@@ -10,7 +10,7 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
   if (session.state === 'no-schema') return (
     <div className="space-y-6">
       <PageHeader title="Marketing" description="Email, journeys, forms, pages, social posts and reports in one place." />
-      <SetupNotice title="One database update is needed">Run the three files in <code>supabase/migrations</code> whose names start with <code>20261223</code>, in order, on a staging copy first. DEPLOYMENT.md has the steps, including the backup and how to undo it.</SetupNotice>
+      <SetupNotice title="One database update is needed">The database files for marketing have not been run yet. Step 1 of <code>DEPLOYMENT.md</code> lists them in order, with the backup before and how to undo them.</SetupNotice>
     </div>
   );
   if (session.state === 'ready' && !(await searchParams).new) redirect('/studio/marketing');

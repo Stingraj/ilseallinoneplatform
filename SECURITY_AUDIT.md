@@ -44,12 +44,24 @@ Reading across customers is tested for all 46 tables: another customer's login g
 |---|---|
 | Next.js 16.4.2 | Seven known problems, rated moderate. Fixed in 16.5.3. Not upgraded here, because it affects the whole site and should be tested on its own |
 | `semver` (used by `sharp`) | One known problem, rated moderate. `npm audit fix` solves it |
-| Two-step sign-in and single sign-on | Not built |
+| Single sign-on | Not built |
+| Two-step sign-in is each person's choice | An owner cannot require it from the whole team yet |
 | WordPress plugin and libraries | Not part of the review |
 | Studio pages outside marketing | Checked for access by marketing-only accounts, not line by line |
 | Plan limits | If several workers run at the same moment, a workspace can go over its plan by up to one batch each |
 | Viewing-room passcodes | Stored as plain text in the existing archive table, readable only by the owner |
 
+## Two-step sign-in
+
+Added after the review above and not part of it. A stolen password opens a session at Supabase, whatever the website asks for next. So the code is required in two places:
+
+- **Website:** `signedIn()` in `src/lib/auth/two-step.ts` is the only way pages, actions and routes ask who is signed in. Someone whose code is missing counts as nobody. Magic links ask for the code too.
+- **Database:** `is_studio_owner()`, `mk_role()` and `mk_can()` refuse such a session, so talking to the API directly does not help. A test counts the rows of every protected table that such a session can see, and allows no more than a visitor sees.
+
+Supabase itself refuses to change the password or email, to add a second app, or to remove the app without the code. Turning it off or making a new recovery code asks for a code from the last ten minutes. A recovery code is 80 random bits, stored as a hash, limited to five attempts an hour, and works once.
+
+API keys and connected apps are not affected: they have their own secrets.
+
 ## How secrets are kept
 
-Keys of connected services are encrypted (AES-256-GCM) with a key made from `MARKETING_SECRET`, in columns that no browser session can read. API keys, invitation links and OAuth codes are stored only as hashes. Links in emails are signed for one purpose each. IP addresses are stored only as keyed hashes.
+Keys of connected services are encrypted (AES-256-GCM) with a key made from `MARKETING_SECRET`, in columns that no browser session can read. API keys, invitation links, OAuth codes and recovery codes are stored only as hashes. Links in emails are signed for one purpose each. IP addresses are stored only as keyed hashes.

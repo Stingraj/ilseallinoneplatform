@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isStudioOwner } from '@/lib/auth/owner';
+import { signedIn } from '@/lib/auth/two-step';
 
 const LEGACY_DASHBOARD_ROUTES: [RegExp, string][] = [
   [/^\/dashboard\/artworks\/new\/?$/, '/studio/archive/new'],
@@ -51,28 +52,37 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Do not put logic between createServerClient and getUser: getUser validates the token with Supabase Auth.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Do not put logic between createServerClient and this: it validates the token with Supabase Auth.
+  const { user, waiting } = await signedIn(supabase);
+  /** A redirect that keeps the cookies of a session that was renewed just now. */
+  const send = (target: string, search = '') => {
+    const url = request.nextUrl.clone();
+    url.pathname = target;
+    url.search = search;
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
+  };
+
+  // The password was right, the code of two-step sign-in is still missing: only the page that asks for it is open.
+  if (waiting) {
+    if (pathname === '/login/code') return response;
+    const next = pathname === '/login' ? request.nextUrl.searchParams.get('next') : pathname + request.nextUrl.search;
+    return send('/login/code', next ? `?next=${encodeURIComponent(next)}` : '');
+  }
 
   // The marketing platform can have team members and customers. They get its pages only, and every one of those pages
   // and actions checks workspace membership again (src/lib/marketing/context.ts).
-  const isMarketing = pathname === '/studio/marketing' || pathname.startsWith('/studio/marketing/');
+  // Everyone who is signed in may reach the page about their own account.
+  const isShared = pathname === '/studio/account' || pathname === '/studio/marketing' || pathname.startsWith('/studio/marketing/');
 
-  if (isStudio && !isStudioOwner(user) && !(isMarketing && user)) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    url.search = user ? '?error=not-owner' : `?next=${encodeURIComponent(pathname)}`;
-    return NextResponse.redirect(url);
+  if (isStudio && !isStudioOwner(user) && !(isShared && user)) {
+    // Signing in without a particular page in mind leads to /studio. For everyone but the owner, that is marketing.
+    if (user && pathname === '/studio') return send('/studio/marketing');
+    return send('/login', user ? '?error=not-owner' : `?next=${encodeURIComponent(pathname)}`);
   }
 
-  if (pathname === '/login' && isStudioOwner(user)) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/studio';
-    url.search = '';
-    return NextResponse.redirect(url);
-  }
+  if (pathname === '/login' && isStudioOwner(user)) return send('/studio');
 
   return response;
 }

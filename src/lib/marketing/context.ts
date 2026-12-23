@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { isStudioOwner } from '@/lib/auth/owner';
+import { signedIn } from '@/lib/auth/two-step';
 import { isMissingSchema } from '@/lib/studio/data';
 import { createClient } from '@/lib/supabase/server';
 import { engineReady, service } from './db';
@@ -27,7 +28,7 @@ export type Session = { state: 'ready'; marketing: Marketing } | { state: 'signe
 
 export const marketingSession = cache(async (): Promise<Session> => {
   const client = (await createClient()) as unknown as SupabaseClient;
-  const { data: { user } } = await client.auth.getUser();
+  const { user } = await signedIn(client);
   if (!user) return { state: 'signed-out' };
   const operator = isStudioOwner(user);
   const { data, error } = await client.from('mk_members').select('role, mk_workspaces(*)').eq('user_id', user.id);
