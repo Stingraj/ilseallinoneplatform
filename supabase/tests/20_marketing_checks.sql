@@ -145,13 +145,19 @@ do $$ declare w uuid := (select id from t where k = 'rival'); a uuid; b uuid; m 
   perform pg_temp.check((select count(*) from public.mk_events where contact_id = a and type = 'order') = 1, 'one order event');
   perform public.mk_record_order(w, jsonb_build_object('external_id', '1001', 'source', 'shopify', 'email', (select email from public.mk_contacts where id = a), 'total', '250.50', 'status', 'refunded'));
   perform pg_temp.check((select total_spent = 0 from public.mk_contacts where id = a) and (select revenue from public.mk_messages where id = m) = 0, 'a refund removes the revenue');
+  perform public.mk_record_order(w, '{"external_id":"life-1","email":"fresh@shop.com","total":10,"items":[{"title":"Card","quantity":1}]}');
+  perform public.mk_record_order(w, '{"external_id":"life-1","email":"fresh@shop.com","total":10}');
+  perform pg_temp.check((select lifecycle from public.mk_contacts where email = 'fresh@shop.com' and workspace_id = w) = 'customer' and (select items ->> 0 is not null and count(*) over () = 1 from public.mk_orders where external_id = 'life-1' and workspace_id = w), 'a buyer is a customer at once, and an update without items keeps them');
+  perform public.mk_erase_contact((select id from public.mk_contacts where email = 'fresh@shop.com' and workspace_id = w));
   perform public.mk_record_order(w, '{"external_id":"2","email":"stranger@shop.com","total":10}');
   perform pg_temp.check((select status from public.mk_contacts where email = 'stranger@shop.com' and workspace_id = w) = 'transactional', 'buying something is not marketing consent');
   perform pg_temp.check(public.mk_refresh_scores(w) > 90, 'scores refresh');
   perform pg_temp.check((select engagement >= 4 from public.mk_contacts where id = a), 'a clicker is highly engaged');
 
   select id into b from public.mk_contacts where workspace_id = w and status = 'subscribed' and id <> a limit 1;
-  perform public.mk_opt_out(b, 'email', 'bounce', null, 'mailbox does not exist');
+  insert into public.mk_messages (workspace_id, contact_id, address, status) select w, b, email, 'sending' from public.mk_contacts where id = b returning id into m;
+  perform public.mk_opt_out(b, 'email', 'bounce', m, 'mailbox does not exist');
+  perform pg_temp.check((select status = 'bounced' and sent_at is not null from public.mk_messages where id = m), 'a message refused at the door counts in the bounce rate');
   perform pg_temp.check((select status from public.mk_contacts where id = b) = 'cleaned' and exists (select 1 from public.mk_suppressions s join public.mk_contacts c on c.email = s.address where c.id = b), 'a hard bounce cleans and suppresses');
   perform public.mk_merge_contacts(a, b);
   perform pg_temp.check(not exists (select 1 from public.mk_contacts where id = b) and exists (select 1 from public.mk_contacts where id = a), 'merge keeps one contact');

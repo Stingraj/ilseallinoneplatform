@@ -497,6 +497,7 @@ begin
     update public.mk_messages set
       unsubscribed_at = case when p_reason = 'unsubscribe' then coalesce(unsubscribed_at, now()) else unsubscribed_at end,
       status = case p_reason when 'bounce' then 'bounced' when 'complaint' then 'complained' else status end,
+      sent_at = case when p_reason = 'bounce' then coalesce(sent_at, now()) else sent_at end, -- refused at the door still counts as sent, or bounce rates look too good
       error = case when p_reason = 'bounce' then p_note else error end
     where id = p_message returning campaign_id into camp;
   end if;
@@ -510,7 +511,7 @@ create function public.mk_soft_bounce(p_message uuid, p_note text) returns void
 language plpgsql security definer set search_path = public as $$
 declare who uuid; n smallint;
 begin
-  update public.mk_messages set status = 'bounced', error = p_note where id = p_message returning contact_id into who;
+  update public.mk_messages set status = 'bounced', error = p_note, sent_at = coalesce(sent_at, now()) where id = p_message returning contact_id into who;
   update public.mk_contacts set soft_bounces = soft_bounces + 1 where id = who returning soft_bounces into n;
   if n >= 5 then perform public.mk_opt_out(who, 'email', 'bounce', p_message, 'Five temporary failures'); end if;
 end;
@@ -551,12 +552,15 @@ begin
   select status into before from public.mk_orders where workspace_id = ws and source = coalesce(o ->> 'source', 'api') and external_id = o ->> 'external_id';
   insert into public.mk_orders (workspace_id, source, external_id, contact_id, total, currency, status, items, message_id, campaign_id, automation_id, placed_at)
   values (ws, coalesce(o ->> 'source', 'api'), o ->> 'external_id', who, amount, coalesce(o ->> 'currency', 'USD'), st, coalesce(o -> 'items', '[]'), m.id, m.campaign_id, m.automation_id, placed)
-  on conflict (workspace_id, source, external_id) do update set status = excluded.status, total = excluded.total, items = excluded.items
+  on conflict (workspace_id, source, external_id) do update set status = excluded.status, total = excluded.total,
+    items = case when jsonb_array_length(excluded.items) > 0 then excluded.items else public.mk_orders.items end -- a later status update often leaves the items out
   returning id, (xmax = 0) into ord, is_new;
 
   if who is not null then
     update public.mk_contacts c set
-      total_spent = coalesce(t.total, 0), orders_count = t.n, last_order_at = t.latest, updated_at = now()
+      total_spent = coalesce(t.total, 0), orders_count = t.n, last_order_at = t.latest, updated_at = now(),
+      -- right away, so journeys and segments that start with a purchase see a customer; mk_refresh_scores refines it later
+      lifecycle = case when t.latest is null or t.latest < now() - interval '30 days' or c.lifecycle = 'vip' then c.lifecycle when t.n = 1 then 'customer' else 'repeat' end
     from (select sum(total) as total, count(*) as n, max(placed_at) as latest from public.mk_orders where contact_id = who and status = 'paid') t where c.id = who;
   end if;
   update public.mk_messages x set revenue = coalesce((select sum(total) from public.mk_orders where message_id = x.id and status = 'paid'), 0)

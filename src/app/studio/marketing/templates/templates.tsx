@@ -31,7 +31,7 @@ export function Templates({ rows, canEdit, operator }: { rows: TemplateRow[]; ca
       <div className="flex flex-wrap items-end gap-3">
         <Segmented label="Templates" value={tab} onChange={(t) => { setTab(t); setCategory(''); }} options={[{ value: 'own', label: 'Yours' }, { value: 'market', label: 'Marketplace' }]} />
         <div className="w-56"><TextField hideLabel label="Search templates" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <div className="w-40"><SelectField hideLabel label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} options={[{ value: '', label: 'Emails and pages' }, { value: 'email', label: 'Emails' }, { value: 'page', label: 'Pages' }]} /></div>
+        <div className="w-48"><SelectField hideLabel label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} options={[{ value: '', label: 'Emails and pages' }, { value: 'email', label: 'Emails' }, { value: 'page', label: 'Pages' }]} /></div>
         <div className="w-44"><SelectField hideLabel label="Category" value={category} onChange={(e) => setCategory(e.target.value)} options={[{ value: '', label: 'All categories' }, ...[...new Set(mine.map((r) => r.category))].sort()]} /></div>
         {canEdit && <Btn className="ml-auto" busy={busy} onClick={() => run(() => saveRow('templates', null, { name: 'New template', category: 'General', kind: 'email', design: emptyDesign() }), { then: (r) => open(r.id) })}><Plus className="h-4 w-4" aria-hidden /> New template</Btn>}
       </div>
