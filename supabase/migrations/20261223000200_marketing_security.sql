@@ -85,6 +85,18 @@ end;
 $$;
 create trigger mk_campaign_guard before insert or update on public.mk_campaigns for each row execute function public.mk_campaign_guard();
 
+-- Switching a journey on checks the plan and that every step is complete, so it goes through the server action too.
+create function public.mk_automation_guard() returns trigger language plpgsql as $$
+begin
+  if current_user = 'authenticated' then
+    if tg_op = 'INSERT' and new.status <> 'draft' then raise exception 'New journeys start as drafts' using errcode = '42501'; end if;
+    if tg_op = 'UPDATE' and new.status is distinct from old.status then raise exception 'Use the switch on and pause actions' using errcode = '42501'; end if;
+  end if;
+  return new;
+end;
+$$;
+create trigger mk_automation_guard before insert or update on public.mk_automations for each row execute function public.mk_automation_guard();
+
 -- A row can never be moved to another workspace, not even by someone who belongs to both.
 create function public.mk_fixed_workspace() returns trigger language plpgsql as $$
 begin

@@ -11,7 +11,7 @@ const LEGACY_DASHBOARD_ROUTES: [RegExp, string][] = [
   [/^\/dashboard(\/artworks)?\/?$/, '/studio/archive'],
 ];
 
-/** Refreshes the Supabase session cookie and keeps everyone but the studio owner out of /studio. */
+/** Refreshes the Supabase session cookie and keeps everyone but the studio owner out of /studio, except its marketing area. */
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -56,7 +56,11 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (isStudio && !isStudioOwner(user)) {
+  // The marketing platform can have team members and customers. They get its pages only, and every one of those pages
+  // and actions checks workspace membership again (src/lib/marketing/context.ts).
+  const isMarketing = pathname === '/studio/marketing' || pathname.startsWith('/studio/marketing/');
+
+  if (isStudio && !isStudioOwner(user) && !(isMarketing && user)) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.search = user ? '?error=not-owner' : `?next=${encodeURIComponent(pathname)}`;

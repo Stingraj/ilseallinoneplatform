@@ -8,9 +8,9 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { STUDIO_SECTIONS, findSection } from './sections';
+import { findSection, sectionsFor } from './sections';
 
-function StudioNav({ onNavigate }: { onNavigate?: () => void }) {
+function StudioNav({ owner, onNavigate }: { owner: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   const active = findSection(pathname);
   const { user, signOut } = useAuth();
@@ -18,14 +18,14 @@ function StudioNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-white">
       <div className="px-5 pb-4 pt-6">
-        <Link href="/studio" onClick={onNavigate} className="block">
-          <span className="font-studio text-lg font-bold tracking-tight text-slate-900">Artist Studio</span>
-          <span className="mt-0.5 block text-xs font-medium text-slate-500">Ilse Sørensen Murdock</span>
+        <Link href={owner ? '/studio' : '/studio/marketing'} onClick={onNavigate} className="block">
+          <span className="font-studio text-lg font-bold tracking-tight text-slate-900">{owner ? 'Artist Studio' : process.env.NEXT_PUBLIC_PLATFORM_NAME || 'Linnet'}</span>
+          <span className="mt-0.5 block text-xs font-medium text-slate-500">{owner ? 'Ilse Sørensen Murdock' : 'Email and marketing'}</span>
         </Link>
       </div>
 
       <nav aria-label="Studio" className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        {STUDIO_SECTIONS.map((section) => {
+        {sectionsFor(owner).map((section) => {
           const isActive = section.key === active.key;
           const Icon = section.icon;
           return (
@@ -51,7 +51,7 @@ function StudioNav({ onNavigate }: { onNavigate?: () => void }) {
               {isActive && section.links && (
                 <ul className="mb-2 ml-[1.6rem] mt-1 space-y-0.5 border-l-2 pl-4" style={{ borderColor: section.accent }}>
                   {section.links.map((link) => {
-                    const linkActive = pathname === link.href;
+                    const linkActive = pathname === link.href || (link.href !== section.href && pathname.startsWith(`${link.href}/`));
                     return (
                       <li key={link.href}>
                         <Link
@@ -76,13 +76,15 @@ function StudioNav({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       <div className="space-y-2 border-t border-slate-100 p-4">
-        <Link
-          href="/"
-          target="_blank"
-          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden /> View website
-        </Link>
+        {owner && (
+          <Link
+            href="/"
+            target="_blank"
+            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden /> View website
+          </Link>
+        )}
         {user?.email && <p className="truncate px-2 text-xs text-slate-400">{user.email}</p>}
         <Button variant="ghost" size="sm" onClick={signOut} className="w-full justify-start text-slate-600">
           <LogOut className="mr-2 h-4 w-4" aria-hidden /> Sign out
@@ -92,16 +94,17 @@ function StudioNav({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-export function StudioShell({ children }: { children: React.ReactNode }) {
+export function StudioShell({ children, owner = true }: { children: React.ReactNode; owner?: boolean }) {
   const pathname = usePathname();
   const section = findSection(pathname);
-  const subLink = section.links?.find((link) => link.href === pathname);
+  const subLink = section.links?.find((link) => link.href === pathname || (link.href !== section.href && pathname.startsWith(`${link.href}/`)));
+  const marketing = section.key === 'marketing';
   const [open, setOpen] = useState(false);
 
   return (
     <div className="studio min-h-screen" style={{ '--section-accent': section.accent } as CSSProperties}>
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-slate-200/70 lg:block">
-        <StudioNav />
+        <StudioNav owner={owner} />
       </aside>
 
       <div className="lg:pl-64">
@@ -116,7 +119,7 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
               </SheetTrigger>
               <SheetContent side="left" className="w-72 p-0">
                 <SheetTitle className="sr-only">Studio navigation</SheetTitle>
-                <StudioNav onNavigate={() => setOpen(false)} />
+                <StudioNav owner={owner} onNavigate={() => setOpen(false)} />
               </SheetContent>
             </Sheet>
 
@@ -135,8 +138,8 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
             </nav>
 
             <Button asChild size="sm" className="rounded-full bg-slate-900 text-white hover:bg-slate-800">
-              <Link href="/studio/archive/new">
-                <Plus className="mr-1 h-4 w-4" aria-hidden /> Add artwork
+              <Link href={marketing ? '/studio/marketing/campaigns/new' : '/studio/archive/new'}>
+                <Plus className="mr-1 h-4 w-4" aria-hidden /> {marketing ? 'New campaign' : 'Add artwork'}
               </Link>
             </Button>
           </div>
