@@ -85,7 +85,7 @@ async function woo<T>(c: Credentials, path: string): Promise<{ data: T; pages: n
 }
 export const wooOrder = (x: Json): ShopOrder => ({
   source: 'woocommerce', external_id: s(x.id), email: s((x.billing as Json)?.email), first_name: s((x.billing as Json)?.first_name), last_name: s((x.billing as Json)?.last_name), total: n(x.total), currency: s(x.currency) || 'USD', placed_at: s(x.date_created_gmt) ? `${s(x.date_created_gmt)}Z` : s(x.date_created),
-  status: ({ completed: 'paid', processing: 'paid', refunded: 'refunded', cancelled: 'cancelled', failed: 'cancelled' } as Record<string, ShopOrder['status']>)[s(x.status)] ?? 'pending', cart_id: s(x.cart_hash) || undefined,
+  status: ({ completed: 'paid', processing: 'paid', refunded: 'refunded', cancelled: 'cancelled', failed: 'cancelled' } as Record<string, ShopOrder['status']>)[s(x.status)] ?? 'pending',
   items: ((x.line_items as Json[]) ?? []).map((i) => ({ product_id: s(i.product_id), title: s(i.name), quantity: n(i.quantity), price: n(i.price) })),
 });
 export const wooProduct = (x: Json): ShopProduct => ({ external_id: s(x.id), title: s(x.name), description: plain(x.short_description || x.description), url: s(x.permalink) || null, image_url: s(((x.images as Json[]) ?? [])[0]?.src) || null, price: x.price === '' || x.price === undefined ? null : n(x.price), currency: '', category: s(((x.categories as Json[]) ?? [])[0]?.name) || null, in_stock: x.stock_status !== 'outofstock' && x.status === 'publish' });

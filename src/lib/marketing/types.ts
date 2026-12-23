@@ -112,6 +112,8 @@ export interface Workspace {
     cart_minutes?: number;
     archive_public?: boolean;
     vapid_public?: string;
+    /** Websites that belong to the workspace; links to them carry the visitor token so visits can be linked. */
+    site_hosts?: string[];
   };
   tracking_key: string;
   created_at: string;
