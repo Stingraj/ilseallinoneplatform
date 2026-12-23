@@ -57,6 +57,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: PUBLIC_MARKETING, headers: securityHeaders },
+      // The marketing screens show product pictures and emails with pictures from any shop. Scripts stay as strict.
+      { source: '/studio/marketing/:path*', headers: securityHeaders.map((h) => (h.key === 'Content-Security-Policy' ? { ...h, value: h.value.replace('img-src ', 'img-src https: ') } : h)) },
       // The scripts that other websites load, and the notification service worker, must always be fresh.
       { source: '/marketing/:path*', headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }, { key: 'Cache-Control', value: 'public, max-age=300' }, { key: 'X-Content-Type-Options', value: 'nosniff' }] },
       // Private areas are never indexed.

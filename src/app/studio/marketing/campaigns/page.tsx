@@ -3,7 +3,7 @@ import { GitCompareArrows, Mail, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/studio/empty-state';
 import { PageHeader } from '@/components/studio/page-header';
 import { FilterSelect, Pager, SearchBox } from '@/components/marketing/list-tools';
-import { buttonClass, percent, when } from '@/components/marketing/style';
+import { buttonClass, CHANNELS, percent, when } from '@/components/marketing/style';
 import { Badge, Status } from '@/components/marketing/ui';
 import { requireMarketing } from '@/lib/marketing/context';
 import type { CampaignStats } from '@/lib/marketing/reports';
@@ -11,7 +11,6 @@ import type { Campaign } from '@/lib/marketing/types';
 import { CampaignMenu } from './campaign-menu';
 
 const SIZE = 25;
-export const CHANNELS: Record<string, string> = { email: 'Email', sms: 'Text message', whatsapp: 'WhatsApp', push: 'Notification' };
 
 export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; channel?: string; page?: string }> }) {
   const { client, workspace: w, role } = await requireMarketing();

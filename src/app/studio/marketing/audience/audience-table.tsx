@@ -4,11 +4,10 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { bulkContacts } from '@/app/actions/marketing-admin';
 import { useResources } from '@/components/marketing/resources';
-import { cash, day } from '@/components/marketing/style';
+import { cash, day, personName as nameOf } from '@/components/marketing/style';
 import { Badge, Btn, ConfirmBtn, Status, useAct } from '@/components/marketing/ui';
 import type { Contact } from '@/lib/marketing/types';
 
-export const nameOf = (c: Pick<Contact, 'first_name' | 'last_name' | 'email' | 'phone'>) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email || c.phone || 'No name';
 export function AudienceTable({ contacts, currency, mayEdit }: { contacts: Contact[]; currency: string; mayEdit: boolean }) {
   const { lists } = useResources();
   const [chosen, setChosen] = useState<string[]>([]);

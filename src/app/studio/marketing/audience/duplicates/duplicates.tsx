@@ -1,10 +1,9 @@
 'use client';
 
 import { mergeContacts } from '@/app/actions/marketing-admin';
-import { day } from '@/components/marketing/style';
+import { day, personName as nameOf } from '@/components/marketing/style';
 import { Badge, ConfirmBtn, Panel, Status, useAct } from '@/components/marketing/ui';
 import type { Contact } from '@/lib/marketing/types';
-import { nameOf } from '../audience-table';
 
 export function Duplicates({ pairs }: { pairs: { a: Contact; b: Contact; reason: string }[] }) {
   const { busy, run } = useAct();

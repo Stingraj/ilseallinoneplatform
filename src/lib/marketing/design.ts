@@ -38,7 +38,7 @@ export const BLOCKS: { type: BlockType; name: string; hint: string; for: ('email
   { type: 'image', name: 'Image', hint: 'A picture, with an optional link', for: ['email', 'page'] },
   { type: 'button', name: 'Button', hint: 'One clear action', for: ['email', 'page'] },
   { type: 'product', name: 'Artwork or product', hint: 'From your catalogue', for: ['email', 'page'] },
-  { type: 'recommendations', name: 'Recommendations', hint: 'Different for every reader', for: ['email'] },
+  { type: 'recommendations', name: 'Suggestions', hint: 'Products that differ for every reader', for: ['email'] },
   { type: 'columns', name: 'Columns', hint: 'Side by side, stacked on phones', for: ['email', 'page'] },
   { type: 'quote', name: 'Quote', hint: 'A highlighted line', for: ['email', 'page'] },
   { type: 'form', name: 'Sign-up form', hint: 'One of your forms', for: ['page'] },

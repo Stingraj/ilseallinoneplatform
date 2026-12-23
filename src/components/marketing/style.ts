@@ -14,3 +14,5 @@ export const percent = (part: number, whole: number, digits = 1) => (whole ? `${
 export const cash = (n: number, currency: string) => new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'en-GB', { style: 'currency', currency, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
 export const when = (iso: string | null | undefined, timeZone?: string) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: timeZone || undefined }).format(new Date(iso)) : '–');
 export const day = (iso: string | null | undefined, timeZone?: string) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: timeZone || undefined }).format(new Date(iso)) : '–');
+export const personName = (c: { first_name?: string | null; last_name?: string | null; email?: string | null; phone?: string | null }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email || c.phone || 'No name';
+export const CHANNELS: Record<string, string> = { email: 'Email', sms: 'Text message', whatsapp: 'WhatsApp', push: 'Notification' };

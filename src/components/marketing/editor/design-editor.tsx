@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragMoveEvent } from '@dnd-kit/core';
 import { ArrowDown, ArrowUp, AlignLeft, Bookmark, Box, Code2, Columns2, Copy, Eye, FormInput, GripVertical, Heading, ImageIcon, Minus, Monitor, MousePointerClick, MoveVertical, Pencil, Quote, Redo2, Rss, Share2, Smartphone, Sparkles, Stamp, Trash2, Undo2, Video, type LucideIcon } from 'lucide-react';
 import { deleteRow, saveRow } from '@/app/actions/marketing';
@@ -18,6 +18,9 @@ import { Inspector, ThemePanel } from './inspector';
 const ICONS: Record<BlockType, LucideIcon> = { heading: Heading, text: AlignLeft, image: ImageIcon, button: MousePointerClick, divider: Minus, spacer: MoveVertical, columns: Columns2, product: Box, recommendations: Sparkles, social: Share2, video: Video, html: Code2, quote: Quote, feed: Rss, form: FormInput, logo: Stamp };
 type Dragged = { kind: 'new'; type: BlockType } | { kind: 'saved'; block: Block } | { kind: 'block'; id: string; type: BlockType };
 type Target = { block?: string; container?: string; columns?: boolean };
+
+/** Only the canvas moves along while dragging. The page itself does so on small screens, where the canvas has no scrollbar of its own. */
+const AUTO_SCROLL = { threshold: { x: 0, y: 0.12 }, canScroll: (el: Element) => el.hasAttribute('data-scroll-canvas') || (window.innerWidth < 1024 && el === document.scrollingElement) };
 
 function PaletteItem({ id, data, icon: Icon, name, hint, onAdd }: { id: string; data: Dragged; icon: LucideIcon; name: string; hint?: string; onAdd: () => void }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id, data });
@@ -58,6 +61,7 @@ export function DesignEditor({ design, onChange, kind, preview, previewBar, prev
   const [future, setFuture] = useState<Design[]>([]);
   const [naming, setNaming] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const dndId = useId();
   const stamp = useRef({ key: '', at: 0 });
   const { busy, run } = useAct();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -96,10 +100,12 @@ export function DesignEditor({ design, onChange, kind, preview, previewBar, prev
   const nudge = (id: string, by: -1 | 1) => { const at = placeOf(blocks, id); if (at) set(moveBlock(blocks, id, { container: at.container, index: by < 0 ? Math.max(at.index - 1, 0) : at.index + 2 })); };
 
   /** The innermost thing under the pointer wins, except near the edge of a column block, where the block itself does. */
+  const pointerY = useRef(0);
   const collide: CollisionDetection = useCallback((args) => {
     const active = args.active.data.current as Dragged;
     const type = active.kind === 'saved' ? active.block.type : active.type;
     const y = args.pointerCoordinates?.y ?? 0;
+    pointerY.current = y;
     const hits = pointerWithin(args).filter((hit) => { const t = hit.data?.droppableContainer.data.current as Target; const container = t.container ?? ''; return type !== 'columns' || container === ROOT; });
     const area = (hit: (typeof hits)[number]) => { const r = args.droppableRects.get(hit.id); return r ? r.width * r.height : Infinity; };
     const edge = hits.find((hit) => { const t = hit.data?.droppableContainer.data.current as Target; const r = args.droppableRects.get(hit.id); return t.columns && r && (y - r.top < 14 || r.bottom - y < 14); });
@@ -111,8 +117,7 @@ export function DesignEditor({ design, onChange, kind, preview, previewBar, prev
     const t = over.data.current as Target;
     if (!t.block) return { container: t.container!, index: childrenOf(blocks, t.container!).length };
     const at = placeOf(blocks, t.block);
-    const start = e.activatorEvent as PointerEvent;
-    return at && { container: at.container, index: at.index + (start.clientY + e.delta.y > over.rect.top + over.rect.height / 2 ? 1 : 0) };
+    return at && { container: at.container, index: at.index + (pointerY.current > over.rect.top + over.rect.height / 2 ? 1 : 0) };
   };
   const drop = (e: DragEndEvent) => {
     const place = targetOf(e);
@@ -139,7 +144,7 @@ export function DesignEditor({ design, onChange, kind, preview, previewBar, prev
   );
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collide} onDragStart={(e) => setDragged(e.active.data.current as Dragged)} onDragMove={(e) => setTarget(targetOf(e))} onDragEnd={drop} onDragCancel={() => { setDragged(null); setTarget(null); }}>
+    <DndContext id={dndId} sensors={sensors} collisionDetection={collide} autoScroll={AUTO_SCROLL} onDragStart={(e) => setDragged(e.active.data.current as Dragged)} onDragMove={(e) => setTarget(targetOf(e))} onDragEnd={drop} onDragCancel={() => { setDragged(null); setTarget(null); }}>
       <div className="studio-card overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2">
           <Segmented label="View" value={mode} onChange={setMode} options={[{ value: 'edit', label: <><Pencil className="h-3.5 w-3.5" aria-hidden /> Edit</> }, { value: 'desktop', label: <><Monitor className="h-3.5 w-3.5" aria-hidden /> Computer</> }, { value: 'mobile', label: <><Smartphone className="h-3.5 w-3.5" aria-hidden /> Phone</> }]} />
@@ -166,7 +171,7 @@ export function DesignEditor({ design, onChange, kind, preview, previewBar, prev
                 </div>
               )}
             </aside>
-            <div className="min-h-[420px] overflow-y-auto p-4 sm:p-6" style={{ background: design.theme.background }} onClick={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>
+            <div data-scroll-canvas className="min-h-[420px] overflow-y-auto p-4 sm:p-6" style={{ background: design.theme.background }} onClick={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>
               <div className="mx-auto shadow-sm" style={{ maxWidth: design.theme.width, background: design.theme.surface, borderRadius: design.theme.radius }} data-canvas>
                 {list(ROOT, blocks)}
               </div>

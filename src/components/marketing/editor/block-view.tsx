@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { ImageIcon } from 'lucide-react';
 import type { Block, Theme } from '@/lib/marketing/types';
 import { cash } from '../style';
@@ -10,6 +10,12 @@ import { RichText, safeForCanvas } from './rich-text';
 const HEADING = [34, 25, 19];
 const s = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 
+const never = () => () => {};
+/** Cleaning needs the browser's own parser. The server leaves the text out, because React does not repair inner HTML that differs. */
+function SafeHtml({ html, empty = '' }: { html: string; empty?: string }) {
+  const inBrowser = useSyncExternalStore(never, () => true, () => false);
+  return inBrowser ? <div className="mk-canvas-text" dangerouslySetInnerHTML={{ __html: safeForCanvas(html) || empty }} /> : <div className="mk-canvas-text min-h-6" />;
+}
 function Empty({ children }: { children: ReactNode }) {
   return <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-slate-400 bg-white/70 px-4 py-8 text-center font-sans text-sm text-slate-600">{children}</div>;
 }
@@ -41,7 +47,7 @@ export function BlockView({ block, theme, editing, onProps, renderColumn }: { bl
       return <div style={box}>{editing ? field(s(x.text), 'text', 'Heading text', style) : <div style={style}>{s(x.text) || 'Heading'}</div>}</div>;
     }
     case 'text':
-      return <div style={{ ...box, fontSize: 16, lineHeight: 1.6 }}>{editing ? <RichText html={s(x.html)} onChange={(html) => onProps({ html })} /> : <div className="mk-canvas-text" dangerouslySetInnerHTML={{ __html: safeForCanvas(s(x.html)) || '<p>Text</p>' }} />}</div>;
+      return <div style={{ ...box, fontSize: 16, lineHeight: 1.6 }}>{editing ? <RichText html={s(x.html)} onChange={(html) => onProps({ html })} /> : <SafeHtml html={s(x.html)} empty="<p>Text</p>" />}</div>;
     case 'image':
       return <div style={box}>{s(x.src) ? <img src={s(x.src)} alt="" style={{ width: `${Number(x.width) || 100}%`, display: 'inline-block' }} /> : <Empty><ImageIcon className="h-4 w-4" aria-hidden /> Choose a picture on the right</Empty>}</div>;
     case 'logo':
@@ -80,7 +86,7 @@ export function BlockView({ block, theme, editing, onProps, renderColumn }: { bl
       return <div style={box}><Empty>{form ? <>Form: <strong>{form.name}</strong>{form.status !== 'live' && ' (switch it on before you publish)'}</> : 'Choose a form on the right'}</Empty></div>;
     }
     case 'html':
-      return <div style={box}>{s(x.html) ? <div className="mk-canvas-text" dangerouslySetInnerHTML={{ __html: safeForCanvas(s(x.html)) }} /> : <Empty>Paste your HTML on the right</Empty>}</div>;
+      return <div style={box}>{s(x.html) ? <SafeHtml html={s(x.html)} /> : <Empty>Paste your HTML on the right</Empty>}</div>;
     case 'columns': {
       const widths = ({ '1-1': '1fr 1fr', '1-2': '1fr 2fr', '2-1': '2fr 1fr', '1-1-1': '1fr 1fr 1fr' } as Record<string, string>)[s(x.layout)] ?? '1fr 1fr';
       return <div style={{ display: 'grid', gridTemplateColumns: widths }}>{(block.columns ?? []).map((_, i) => <div key={i} className="min-w-0">{renderColumn(i)}</div>)}</div>;

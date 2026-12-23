@@ -3,13 +3,12 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { Picture } from '@/components/marketing/picture';
 import { ResourcesProvider } from '@/components/marketing/resources';
-import { buttonClass, cash, day, when } from '@/components/marketing/style';
+import { buttonClass, cash, day, personName as nameOf, when } from '@/components/marketing/style';
 import { Badge, Panel, Status } from '@/components/marketing/ui';
 import { requireMarketing } from '@/lib/marketing/context';
 import { countryName } from '@/lib/marketing/reports';
 import { loadResources } from '@/lib/marketing/resources';
 import type { Contact } from '@/lib/marketing/types';
-import { nameOf } from '../audience-table';
 import { ContactForm, ContactTools } from './contact-form';
 
 interface Event { id: string; type: string; created_at: string; campaign_id: string | null; data: Record<string, unknown> | null }
@@ -50,7 +49,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   ]);
   const names = Object.fromEntries(resources.campaigns.map((x) => [x.id, x.name]));
   const listNames = Object.fromEntries(resources.lists.map((x) => [x.id, x.name]));
-  const facts: [string, string][] = [['Lifecycle', c.lifecycle === 'vip' ? 'VIP' : c.lifecycle.replace('_', ' ')], ['Lead score', String(c.score)], ['Engagement', `${c.engagement} of 5`], ['Total spent', cash(Number(c.total_spent), w.currency)], ['Orders', String(c.orders_count)], ['Predicted value', c.predicted_value === null ? '–' : cash(Number(c.predicted_value), w.currency)], ['Likely to buy', c.purchase_likelihood ?? '–'], ['Risk of losing them', c.churn_risk ?? '–'], ['Usually opens at', c.best_hour === null ? '–' : `${String(c.best_hour).padStart(2, '0')}:00`], ['Last opened', day(c.last_open_at)]];
+  const facts: [string, string][] = [['Lifecycle', c.lifecycle === 'vip' ? 'VIP' : c.lifecycle.replace('_', ' ')], ['Lead score', String(c.score)], ['Engagement', c.engagement ? `${c.engagement} of 5` : '–'], ['Total spent', cash(Number(c.total_spent), w.currency)], ['Orders', String(c.orders_count)], ['Predicted value', c.predicted_value === null ? '–' : cash(Number(c.predicted_value), w.currency)], ['Likely to buy', c.purchase_likelihood ?? '–'], ['Risk of losing them', c.churn_risk ?? '–'], ['Usually opens at', c.best_hour === null ? '–' : `${String(c.best_hour).padStart(2, '0')}:00`], ['Last opened', day(c.last_open_at)]];
   return (
     <ResourcesProvider value={resources}>
       <div className="space-y-6">
