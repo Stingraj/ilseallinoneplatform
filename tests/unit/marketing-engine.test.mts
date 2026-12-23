@@ -225,6 +225,7 @@ test('shop data is read into one shape', () => {
 });
 
 test('typed-in addresses cannot reach private networks', async () => {
+  delete process.env.MARKETING_ALLOW_LOCAL; // set on development machines
   for (const ip of ['127.0.0.1', '10.1.2.3', '169.254.169.254', '192.168.1.1', '172.20.0.1', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '0.0.0.0']) assert.ok(isPrivateAddress(ip), ip);
   for (const ip of ['8.8.8.8', '2606:4700::1111']) assert.ok(!isPrivateAddress(ip), ip);
   for (const url of ['http://example.com', 'https://localhost/x', 'https://127.0.0.1', 'https://[::1]/', 'https://db.internal', 'https://u:p@example.com', 'file:///etc/passwd', 'x']) assert.throws(() => checkUrl(url), /./, url);
