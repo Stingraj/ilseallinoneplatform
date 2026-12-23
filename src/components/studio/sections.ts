@@ -18,7 +18,7 @@ export interface StudioSection {
   accent: string;
   /** Paths (prefixes) that belong to this section. */
   match: string[];
-  links?: { name: string; href: string }[];
+  links?: { name: string; href: string; /** Hidden from invited team members and customers. */ ownerOnly?: boolean }[];
 }
 
 export const STUDIO_SECTIONS: StudioSection[] = [
@@ -48,7 +48,34 @@ export const STUDIO_SECTIONS: StudioSection[] = [
       { name: 'Add artwork', href: '/studio/archive/new' },
     ],
   },
-  { key: 'email', name: 'Email Studio', href: '/studio/email', icon: Mail, accent: '#F6CE61', match: ['/studio/email'] },
+  {
+    key: 'marketing',
+    name: 'Marketing',
+    href: '/studio/marketing',
+    icon: Mail,
+    accent: '#F6CE61',
+    match: ['/studio/marketing', '/studio/email'],
+    links: [
+      { name: 'Overview', href: '/studio/marketing' },
+      { name: 'Campaigns', href: '/studio/marketing/campaigns' },
+      { name: 'Journeys', href: '/studio/marketing/journeys' },
+      { name: 'Audience', href: '/studio/marketing/audience' },
+      { name: 'Segments', href: '/studio/marketing/segments' },
+      { name: 'Templates', href: '/studio/marketing/templates' },
+      { name: 'Forms & surveys', href: '/studio/marketing/forms' },
+      { name: 'Landing pages', href: '/studio/marketing/pages' },
+      { name: 'Social', href: '/studio/marketing/social' },
+      { name: 'Content & AI', href: '/studio/marketing/content' },
+      { name: 'Shop', href: '/studio/marketing/shop' },
+      { name: 'Reports', href: '/studio/marketing/reports' },
+      { name: 'Integrations', href: '/studio/marketing/integrations' },
+      { name: 'Developers', href: '/studio/marketing/developers' },
+      { name: 'Settings', href: '/studio/marketing/settings' },
+      { name: 'Plan & billing', href: '/studio/marketing/billing' },
+      { name: 'Quick send (n8n)', href: '/studio/email', ownerOnly: true },
+      { name: 'Platform', href: '/studio/marketing/platform', ownerOnly: true },
+    ],
+  },
   {
     key: 'sales',
     name: 'Collectors & Sales',
@@ -77,6 +104,9 @@ export const STUDIO_SECTIONS: StudioSection[] = [
   },
   { key: 'tools', name: 'PDF & Tools', href: '/studio/tools', icon: FileStack, accent: '#C9B8F5', match: ['/studio/tools'] },
 ];
+
+/** People who only use the marketing platform see nothing else of the studio. */
+export const sectionsFor = (owner: boolean) => (owner ? STUDIO_SECTIONS : STUDIO_SECTIONS.filter((s) => s.key === 'marketing').map((s) => ({ ...s, links: s.links?.filter((l) => !l.ownerOnly) })));
 
 export function findSection(pathname: string): StudioSection {
   return (

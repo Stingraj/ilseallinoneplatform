@@ -48,8 +48,45 @@ Browser ──► src/proxy.ts ── refreshes the Supabase session; /studio on
 - **n8n**: called only from the server; `EMAIL_DISPATCH_MODE` defaults to `disabled`; `test` mode routes everything to a test webhook.
 - **Headers**: strict CSP (self + Supabase), `X-Frame-Options: DENY`, `noindex` on `/studio` and `/viewing`.
 
+## Marketing platform
+
+Everything under `/studio/marketing` is one module of the same application. It has no servers of its own.
+
+```
+ Studio screens                 Public pages                       Other systems
+ /studio/marketing/*            /f forms  /p pages  /n archive     /api/v1   /oauth   /api/marketing/hooks/*
+      │ the person's own            /e links in emails                   │ keys, tokens, signatures
+      │ session: Postgres           │ signed links                       │
+      │ decides what they see       │                                    │
+      ▼                             ▼                                    ▼
+ app/actions/marketing*.ts ──►  lib/marketing (one contact list, one campaign system, one journey engine)
+                                      │
+             ┌────────────────────────┼──────────────────────────────────┐
+             ▼                        ▼                                  ▼
+   Postgres: mk_* tables      engine/worker.ts                    providers/*: one adapter per service
+   and functions              campaigns → events → journeys →     Resend, SES, Postal, SMTP, n8n, Twilio, Meta,
+   queue, segments, limits,   messages → webhooks → social        LinkedIn, Shopify, WooCommerce, Stripe, AI
+   counting, isolation        run by a schedule and after actions
+```
+
+| Question | Decision |
+|---|---|
+| Where is the queue? | In Postgres. `mk_claim_messages`, `mk_claim_runs` and `mk_claim_events` hand out work with `for update skip locked` and a five-minute lease, so several workers can run at once and a crashed one loses nothing |
+| What keeps an email from going out twice? | One row per contact and campaign (unique index), claimed before it is sent. Resend also gets an idempotency key. After a timeout, where the answer is unknown, a message may be tried again |
+| How are customers kept apart? | Every `mk_` table has `workspace_id` and row-level security. Studio screens use the person's own session, so the database refuses what the code might forget. Only the worker and public endpoints use the service role |
+| How do segments work? | Rules are JSON. `mk_rule_sql` turns them into SQL in the database, with every value quoted; the same function serves counts, campaigns, journeys and exports |
+| How does the studio's Collectors list fit in? | Database triggers keep `contacts` and the studio's marketing contacts in step, consent included. There is one unsubscribe, not two |
+| How are provider keys kept? | Encrypted (AES-256-GCM) with a key derived from `MARKETING_SECRET`; the column cannot be read from a browser session |
+| Why no code from Mautic, listmonk or Keila? | Licences, and four different languages. See the audit in `MASTER_FEATURE_CHECKLIST.md` |
+
+Where to look: `lib/marketing/engine` (sending, journeys), `lib/marketing/render.ts` (blocks → email or page), `lib/marketing/api-docs.ts` (the API in one list), `components/marketing/editor` (drag and drop), `supabase/migrations/20261223*` (tables, functions, security).
+
+**Limits to know about.** One worker call runs for up to 45 seconds and a workspace sends 600 messages a minute unless you change it. That is comfortable for tens of thousands of emails a day. Beyond that, move `tick()` to a queue such as Vercel Queues; the claiming functions already allow it.
+
 ## Route map
 
 Public: `/`, `/gallery-walk` (3D museum; see docs/GALLERY_WALK.md), `/artworks`, `/artworks/[slug]`, `/collections`, `/collections/[slug]`, `/about`, `/exhibitions`, `/exhibitions/[slug]`, `/contact`, `/viewing/[token]` (noindex), `/sitemap.xml`, `/robots.txt`.
+
+Marketing, public: `/f/[slug]` forms, `/p/[workspace]/[slug]` landing pages, `/n/[workspace]` campaign archive, `/e/[kind]/[token]` tracking, unsubscribe, preferences and web version, `/join/[token]`, `/signup`, `/oauth/authorize`, `/oauth/token`, `/developers`, `/api/v1/*`, `/api/marketing/{worker,track,hooks}`.
 
 Studio: `/studio` (Overview), `/studio/website`, `/studio/website/profile`, `/studio/archive`, `/studio/archive/new`, `/studio/archive/[id]`, `/studio/archive/catalog`, `/studio/email`, `/studio/collectors`, `/studio/collectors/[id]`, `/studio/enquiries`, `/studio/sales`, `/studio/invoices`, `/studio/exhibitions`, `/studio/exhibitions/[id|new]`, `/studio/viewing-rooms`, `/studio/tools`. Old `/dashboard/*` URLs redirect (308).

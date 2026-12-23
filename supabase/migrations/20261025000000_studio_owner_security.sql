@@ -48,6 +48,10 @@ create policy "artworks_owner_all" on public.artworks for all to authenticated
 alter table public.artist_profile enable row level security;
 drop policy if exists "artist_profile_public_read" on public.artist_profile;
 drop policy if exists "artist_profile_owner_write" on public.artist_profile;
+-- left from the archive: these let every signed-in account change the profile
+drop policy if exists "artist_profile_insert" on public.artist_profile;
+drop policy if exists "artist_profile_update" on public.artist_profile;
+drop policy if exists "artist_profile_delete" on public.artist_profile;
 create policy "artist_profile_public_read" on public.artist_profile for select to anon, authenticated using (true);
 create policy "artist_profile_owner_write" on public.artist_profile for all to authenticated
   using (public.is_studio_owner()) with check (public.is_studio_owner());

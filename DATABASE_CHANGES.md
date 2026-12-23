@@ -44,6 +44,28 @@ All new tables: RLS on, owner-only, no anon privileges.
 
 Rollback: `supabase/rollback/20261025000100_studio_additive_schema.down.sql` (drops only what it created; data in new tables is lost).
 
+## 20261223000000 / 000100 / 000200: marketing platform
+
+Three files, applied together and in order, after the two above. **Not applied to the live project.** They only add: 46 tables and 62 functions, all named `mk_…`, one trigger on `contacts` and the storage bucket `marketing-assets`.
+
+| File | Contents |
+|---|---|
+| `…000000_marketing_tables.sql` | Tables, indexes, starting plans |
+| `…000100_marketing_functions.sql` | Segments, queue, sending limits, tracking, journeys, commerce, scores, collector link |
+| `…000200_marketing_security.sql` | Row-level security on every table, hidden columns for secrets, function permissions, storage rules |
+
+What changes for existing data: nothing, until the studio workspace is created on the first visit to `/studio/marketing`. From then on, contacts with an email address are copied into marketing. **Only those with recorded consent become subscribers.** After that, consent and unsubscribing stay in step both ways.
+
+One thing is taken away: three old rules on `artist_profile` that let every signed-in account change the artist's profile. The owner's own rule stays.
+
+Rollback: `supabase/rollback/20261223000000_marketing.down.sql` removes everything above. Campaigns, reports and journeys are lost; `contacts` keeps its rows and its latest consent.
+
+## 20261223000300: private artist profile
+
+**Not applied.** Until now, anyone could read the artist's private email, phone number and studio address from `artist_profile` and `artist_profiles`. This file closes both tables to the public. The new website is not affected, because it reads the view `website_artist_profile`. The old portfolio site reads the table directly, so apply this once that site is no longer used.
+
+Rollback: `supabase/rollback/20261223000300_private_artist_profile.down.sql`.
+
 ## Known items to check against the live database
 
 - Live policy names may differ from the migration history; `drop policy if exists` covers renamed ones, but run `get_advisors` / list policies on staging before production.

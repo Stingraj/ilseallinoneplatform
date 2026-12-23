@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react';
 import { subscribeNewsletter } from '@/app/(site)/actions';
-import { initialFormState } from '@/lib/website/forms';
+import { initialFormState, NEWSLETTER_WORDING } from '@/lib/website/forms';
 import { FormGuards } from './form-guards';
 
 export function NewsletterForm() {
@@ -33,7 +33,7 @@ export function NewsletterForm() {
       </div>
       <label className="flex items-start gap-3 text-xs text-stone">
         <input type="checkbox" name="consent" className="mt-0.5 h-4 w-4 rounded-none" required />
-        <span>I would like to receive news about new works and exhibitions, and can unsubscribe at any time.</span>
+        <span>{NEWSLETTER_WORDING}</span>
       </label>
       {state.status === 'error' && <p role="alert" className="text-sm text-signal">{state.message}</p>}
     </form>

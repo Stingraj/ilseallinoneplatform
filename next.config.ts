@@ -30,9 +30,23 @@ const securityHeaders = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
 ];
 
+// Public marketing pages set their own, stricter policy in their route handlers, and forms must be allowed in frames.
+const PUBLIC_MARKETING = '/((?!e/|f/|p/|n/|marketing/).*)';
+
+// Customers can put landing pages on their own domain. Only switched on when this is set: a comma separated list of
+// the hosts that show this website itself. Every other host then shows the landing pages connected to it.
+const siteHosts = (process.env.MARKETING_SITE_HOSTS ?? '').split(',').map((host) => host.trim().replace(/[.]/g, '\\.')).filter(Boolean);
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ['@react-pdf/renderer'],
+  serverExternalPackages: ['@react-pdf/renderer', 'nodemailer', 'web-push'],
+  // Room for picture uploads in the marketing library (4 MB, checked again on the server).
+  experimental: { serverActions: { bodySizeLimit: '4.4mb' } },
+  async rewrites() {
+    if (!siteHosts.length) return [];
+    const others = [{ type: 'host' as const, value: `(${[...siteHosts, '.*\\.vercel\\.app', 'localhost', '127\\.0\\.0\\.1'].join('|')})` }];
+    return { beforeFiles: [{ source: '/', missing: others, destination: '/p/_domain' }, { source: '/:slug([a-z0-9-]+)', missing: others, destination: '/p/_domain/:slug' }], afterFiles: [], fallback: [] };
+  },
   images: {
     // 80 is requested by the 3D gallery (src/lib/gallery/texture-url.ts); Next refuses qualities not listed here.
     qualities: [75, 80],
@@ -42,7 +56,11 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: '/(.*)', headers: securityHeaders },
+      { source: PUBLIC_MARKETING, headers: securityHeaders },
+      // The marketing screens show product pictures and emails with pictures from any shop. Scripts stay as strict.
+      { source: '/studio/marketing/:path*', headers: securityHeaders.map((h) => (h.key === 'Content-Security-Policy' ? { ...h, value: h.value.replace('img-src ', 'img-src https: ') } : h)) },
+      // The scripts that other websites load, and the notification service worker, must always be fresh.
+      { source: '/marketing/:path*', headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }, { key: 'Cache-Control', value: 'public, max-age=300' }, { key: 'X-Content-Type-Options', value: 'nosniff' }] },
       // Private areas are never indexed.
       { source: '/studio/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
       { source: '/viewing/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },

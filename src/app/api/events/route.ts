@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { ipOf, underOnSite } from '@/lib/marketing/public';
+import { hashAddress } from '@/lib/marketing/tokens';
 import { getServiceRoleClient } from '@/lib/supabase-server';
 
 const eventSchema = z.object({
@@ -16,7 +18,7 @@ export async function POST(request: NextRequest) {
   if (/bot|crawl|spider|preview/i.test(request.headers.get('user-agent') ?? '')) return new NextResponse(null, { status: 204 });
 
   const { client } = getServiceRoleClient();
-  if (client) {
+  if (client && (await underOnSite(`site-event:${hashAddress(ipOf(request)) ?? 'unknown'}`, 60))) {
     await client
       .from('analytics_events')
       .insert({ event: parsed.data.event, path: parsed.data.path ?? null, artwork_id: parsed.data.artworkId ?? null })

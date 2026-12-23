@@ -1,6 +1,8 @@
 'use server';
 
 import { headers } from 'next/headers';
+import { underOnSite } from '@/lib/marketing/public';
+import { hashAddress } from '@/lib/marketing/tokens';
 import { enquirySchema, looksAutomated, newsletterSchema, recordEnquiry, recordNewsletterSignup } from '@/lib/website/enquiries';
 import type { FormState } from '@/lib/website/forms';
 
@@ -47,6 +49,8 @@ export async function subscribeNewsletter(_previous: FormState, formData: FormDa
     for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
     return { status: 'error', message: Object.values(fieldErrors)[0] ?? 'Please check the form.', fieldErrors, values: echo(formData, ['email']) };
   }
+  const ip = await clientIp();
+  if (ip && !(await underOnSite(`newsletter:${hashAddress(ip)}`, 10, 60))) return { status: 'error', message: 'Too many sign-ups from here. Please try again in an hour.', values: echo(formData, ['email']) };
   const result = await recordNewsletterSignup(parsed.data.email);
   return result.status === 'error' ? { ...result, values: echo(formData, ['email']) } : result;
 }

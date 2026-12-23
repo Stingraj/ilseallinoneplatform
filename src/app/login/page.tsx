@@ -9,6 +9,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import Link from 'next/link';
 
+/** Where to go after signing in. Only pages of the studio, invitations, and requests of apps for access are accepted, so a crafted link cannot send people elsewhere. */
+function nextPage(): string {
+  const next = new URLSearchParams(window.location.search).get('next') ?? '';
+  return /^\/studio(\/[\w\-/]*)?(\?[\w=&-]*)?$/.test(next) || /^\/oauth\/authorize\?[\w=&%.~+*-]*$/.test(next) || /^\/join\/[\w-]{20,100}$/.test(next) ? next : '/studio';
+}
+
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,7 +44,7 @@ export default function LoginPage() {
       setError(error.message);
       setLoading(false);
     } else {
-      window.location.href = '/studio';
+      window.location.href = nextPage();
     }
   };
 
@@ -53,7 +59,7 @@ export default function LoginPage() {
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/studio`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPage())}`,
         // Only existing accounts may sign in; a magic link must never create a new user.
         shouldCreateUser: false,
       },

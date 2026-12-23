@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { getServiceRoleClient } from '@/lib/supabase-server';
 import { notifyAutomation } from '@/lib/email/automations';
-import type { FormState } from './forms';
+import { joinStudioNewsletter } from '@/lib/marketing/public';
+import { NEWSLETTER_WORDING, type FormState } from './forms';
 
 type Admin = NonNullable<ReturnType<typeof getServiceRoleClient>['client']>;
 
@@ -153,21 +154,24 @@ export async function recordNewsletterSignup(email: string): Promise<FormState> 
   if (!admin) return { status: 'error', message: 'Sign-up is temporarily unavailable.' };
 
   const now = new Date().toISOString();
+  // Best effort: the sign-up below still works when marketing is not set up yet.
+  const joined = await joinStudioNewsletter(email, NEWSLETTER_WORDING).catch((error) => { console.error('Marketing sign-up not recorded:', error instanceof Error ? error.message : error); return null; });
+  const confirmed = joined !== 'pending'; // otherwise the consent is noted when they click the link in the email
   const existingId = await findContactId(admin, email);
-  if (existingId) {
+  if (existingId && confirmed) {
     const updated = await admin
       .from('contacts')
       .update({ consent_marketing: true, consent_at: now, unsubscribed_at: null })
       .eq('id', existingId);
     if (updated.error && !isMissing(updated.error)) return { status: 'error', message: 'Sign-up failed. Please try again.' };
-  } else {
+  } else if (!existingId) {
     const created = await admin.from('contacts').insert({
       name: email.split('@')[0],
       email,
       type: 'lead',
       source: 'newsletter',
-      consent_marketing: true,
-      consent_at: now,
+      consent_marketing: confirmed,
+      consent_at: confirmed ? now : null,
     });
     if (created.error && isMissing(created.error)) {
       const legacy = await admin.from('contacts').insert({
@@ -180,9 +184,9 @@ export async function recordNewsletterSignup(email: string): Promise<FormState> 
     } else if (created.error) {
       return { status: 'error', message: 'Sign-up failed. Please try again.' };
     }
-    await notifyAutomation('welcome', { email });
+    if (confirmed) await notifyAutomation('welcome', { email });
   }
 
   await admin.from('analytics_events').insert({ event: 'newsletter_signup' }).then(() => undefined, () => undefined);
-  return { status: 'success', message: 'Thank you for subscribing.' };
+  return { status: 'success', message: confirmed ? 'Thank you for subscribing.' : 'Thank you. Please confirm with the link in the email we just sent.' };
 }
