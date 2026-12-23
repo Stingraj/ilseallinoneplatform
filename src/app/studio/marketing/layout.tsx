@@ -16,7 +16,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
   const { workspace, workspaces, client, operator } = session.marketing;
   const [{ data: email }, { data: beat }] = await Promise.all([client.from('mk_connections').select('config').eq('workspace_id', workspace.id).eq('provider', 'email').maybeSingle(), operator && engineReady() ? import('@/lib/marketing/db').then(({ service }) => service().from('mk_heartbeat').select('ran_at').eq('id', 'worker').maybeSingle()) : Promise.resolve({ data: null })]);
   const practice = (email?.config as { kind?: string } | undefined)?.kind === 'test';
-  const late = operator && engineReady() && (!beat || minutesSince((beat as { ran_at: string }).ran_at) > 15);
+  const late = operator && engineReady() && (!beat || minutesSince((beat as { ran_at: string }).ran_at) > 40);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -25,7 +25,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
       </div>
       {workspace.status === 'suspended' && <SetupNotice title="This workspace is suspended">{workspace.suspended_reason ?? 'Sending is stopped.'} You can still look at everything and export your contacts.</SetupNotice>}
       {!engineReady() && <SetupNotice title="Sending is not set up yet">Add <code>SUPABASE_SERVICE_ROLE_KEY</code> to the project’s environment variables. Until then you can design and plan, but nothing can be sent or recorded.</SetupNotice>}
-      {late && <SetupNotice title="The scheduler is not running">Scheduled campaigns and journeys only move on when someone opens a page or presses a button. Set up the one-minute schedule described in DEPLOYMENT.md, or press Run now under Platform.</SetupNotice>}
+      {late && <SetupNotice title="The scheduler is not running">Scheduled campaigns and journeys only move on when someone opens a page or presses a button. Set CRON_SECRET in Vercel and the schedule described in DEPLOYMENT.md, or press Run now under Platform.</SetupNotice>}
       {children}
     </div>
   );

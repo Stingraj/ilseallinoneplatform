@@ -905,6 +905,19 @@ language sql stable set search_path = public as $$
     'messages', (select coalesce(jsonb_object_agg(step_id, jsonb_build_object('sent', sent, 'opened', opened, 'clicked', clicked)), '{}') from (select step_id, count(sent_at) as sent, count(opened_at) as opened, count(clicked_at) as clicked from public.mk_messages where automation_id = p_automation and step_id is not null group by 1) x));
 $$;
 
+/* Hiding the platform's name is part of some plans. This holds however the setting or the plan is changed. */
+create function public.mk_keep_branding() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce((new.white_label ->> 'hide_branding')::boolean, false) and not new.is_studio
+     and not coalesce((select (p.features ->> 'white_label')::boolean from public.mk_plans p where p.id = new.plan_id), false) then
+    new.white_label := new.white_label || '{"hide_branding": false}';
+  end if;
+  return new;
+end;
+$$;
+create trigger mk_workspaces_branding before insert or update of plan_id, white_label on public.mk_workspaces for each row execute function public.mk_keep_branding();
+
 /* Adds and removes tags in one step, so that a person and a journey working on the same contact never undo each other. */
 create function public.mk_retag(ws uuid, p_ids uuid[], p_add text[], p_remove text[]) returns integer
 language plpgsql set search_path = public as $$

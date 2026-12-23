@@ -87,7 +87,7 @@ export const INTEGRATIONS: Integration[] = [
   },
   {
     slot: 'linkedin', id: 'linkedin', name: 'LinkedIn', category: 'Social', canTest: true,
-    summary: 'Share text and links as a person or an organisation.',
+    summary: 'Share text, pictures and links as a person or an organisation.',
     steps: ['Create a LinkedIn app with the w_member_social or w_organization_social permission.', 'Paste the access token and the author, for example urn:li:organization:123.'],
     fields: [{ key: 'author', label: 'Author', placeholder: 'urn:li:organization:123' }, { key: 'access_token', label: 'Access token', secret: true }],
   },
@@ -107,7 +107,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     slot: 'woocommerce', id: 'woocommerce', name: 'WooCommerce', category: 'Shops', canTest: true,
     summary: 'Products, customers and orders from a WordPress shop.',
-    steps: ['In WooCommerce, create a REST API key with read access.', 'Install the WordPress plugin from the developer page, or add order and product webhooks to the address below.'],
+    steps: ['In WooCommerce, create a REST API key with read access.', 'Add webhooks for orders and products to the address below, so new ones arrive at once.', 'To remind people about baskets, install the WordPress plugin described under Developers.'],
     fields: [{ key: 'url', label: 'Shop address', type: 'url', placeholder: 'https://shop.example.com' }, { key: 'consumer_key', label: 'Consumer key', secret: true }, { key: 'consumer_secret', label: 'Consumer secret', secret: true }, { key: 'webhook_secret', label: 'Webhook secret', secret: true, optional: true }],
     hook: 'Orders and products',
   },

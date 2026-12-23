@@ -128,6 +128,8 @@ do $$ declare w uuid := (select id from t where k = 'rival'); c uuid; r jsonb; m
   insert into public.mk_usage (workspace_id, month, metric, amount) values (w, date_trunc('month', now())::date, 'email', 480) on conflict (workspace_id, month, metric) do update set amount = 480;
   insert into public.mk_campaigns (workspace_id, name, subject, audience) values (w, 'Too many', 'A', '{"all":true}') returning id into c;
   perform pg_temp.check(public.mk_enqueue_campaign(c) ->> 'error' like '%needs 89 sends%20 left%', 'the monthly limit is enforced');
+  update public.mk_workspaces set white_label = '{"hide_branding": true, "product_name": "Mine"}' where id = w and not is_studio;
+  perform pg_temp.check(not exists (select 1 from public.mk_workspaces x join public.mk_plans p on p.id = x.plan_id where not x.is_studio and (x.white_label ->> 'hide_branding')::boolean and not (p.features ->> 'white_label')::boolean), 'the name of the platform can only be hidden on a plan that includes it');
   insert into public.mk_credits (workspace_id, amount, reason) values (w, 100, 'purchase');
   perform pg_temp.check((public.mk_enqueue_campaign(c) ->> 'queued')::int = 89, 'credits extend the plan');
   perform public.mk_charge(w, 'email', 30);
