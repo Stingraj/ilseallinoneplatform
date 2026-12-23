@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Campaign } from './types';
 
 export interface Overview {
@@ -52,3 +53,27 @@ export function adviceFrom(now: Overview, campaigns: (Pick<Campaign, 'id' | 'nam
 
 const regions = new Intl.DisplayNames(['en'], { type: 'region' });
 export const countryName = (code: string) => { try { return /^[A-Z]{2}$/.test(code) ? regions.of(code) ?? code : code; } catch { return code; } };
+
+export interface Counter { views: number; conversions: number; variants: Record<string, { views: number; conversions: number }>; days: Record<string, { views: number; conversions: number }> }
+/** Views and conversions of forms and landing pages, added up per item, per variant and per day. */
+export async function countersOf(client: SupabaseClient, ids: string[]): Promise<Record<string, Counter>> {
+  if (!ids.length) return {};
+  const { data } = await client.from('mk_counters').select('entity_id, variant, day, views, conversions').in('entity_id', ids).order('day', { ascending: false }).limit(10_000);
+  const all: Record<string, Counter> = {};
+  for (const r of data ?? []) {
+    const c = (all[r.entity_id] ??= { views: 0, conversions: 0, variants: {}, days: {} });
+    for (const sum of [c, (c.variants[r.variant] ??= { views: 0, conversions: 0 }), (c.days[r.day] ??= { views: 0, conversions: 0 })]) { sum.views += r.views; sum.conversions += r.conversions; }
+  }
+  return all;
+}
+export const lastDays = (n: number): string[] => Array.from({ length: n }, (_, i) => new Date(Date.now() - (n - 1 - i) * 86_400_000).toISOString().slice(0, 10));
+
+/** Two-proportion z-test, in words. */
+export function significance(a?: { views: number; conversions: number }, b?: { views: number; conversions: number }): string {
+  if (!a?.views || !b?.views || a.views < 50 || b.views < 50) return 'Wait until each version was seen at least 50 times before you compare them.';
+  const pooled = (a.conversions + b.conversions) / (a.views + b.views);
+  const error = Math.sqrt(pooled * (1 - pooled) * (1 / a.views + 1 / b.views));
+  const z = error ? (b.conversions / b.views - a.conversions / a.views) / error : 0;
+  if (Math.abs(z) < 1.96) return 'The difference could still be chance. Let the test run longer.';
+  return `Version ${z > 0 ? 'B' : 'A'} does better, and the difference is unlikely to be chance (95% confidence).`;
+}

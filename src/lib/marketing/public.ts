@@ -78,9 +78,9 @@ export async function submitForm(form: MkForm, workspace: Workspace, raw: Record
   const variant = raw._variant === 'b' && form.variant ? 'b' : 'a';
   const content = contentFor(form, variant);
   const done: SubmitResult = { ok: true, message: content.success || 'Thank you.', redirect: /^https:\/\//.test(form.settings.redirect_url ?? '') ? form.settings.redirect_url : undefined };
-  // Robots fill every field, or answer within two seconds. They are told it worked and nothing is stored.
+  // Robots fill the hidden field, or answer within a second, faster than autofill and a click. They are told it worked and nothing is stored.
   const age = Date.now() - Number(raw._started);
-  if (raw._website || (raw._started && age < 2000)) return done;
+  if (raw._website || (raw._started && age < 1000)) return done;
 
   const { values, errors } = checkForm(form, raw);
   if (Object.keys(errors).length) return { ok: false, errors, values: raw, status: 422 };

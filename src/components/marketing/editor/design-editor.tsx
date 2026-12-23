@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragMoveEvent } from '@dnd-kit/core';
+import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, AlignLeft, Bookmark, Box, Code2, Columns2, Copy, Eye, FormInput, GripVertical, Heading, ImageIcon, Minus, Monitor, MousePointerClick, MoveVertical, Pencil, Quote, Redo2, Rss, Share2, Smartphone, Sparkles, Stamp, Trash2, Undo2, Video, type LucideIcon } from 'lucide-react';
 import { deleteRow, saveRow } from '@/app/actions/marketing';
 import { cn } from '@/lib/utils';
@@ -190,7 +191,7 @@ export function DesignEditor({ design, onChange, kind, preview, previewBar, prev
           </div>
         )}
       </div>
-      <DragOverlay dropAnimation={null}>{dragged && <div className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xl"><GripVertical className="h-4 w-4" aria-hidden />{BLOCKS.find((b) => b.type === (dragged.kind === 'saved' ? dragged.block.type : dragged.type))?.name}</div>}</DragOverlay>
+      {typeof document !== 'undefined' && createPortal(<DragOverlay dropAnimation={null}>{dragged && <div className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xl"><GripVertical className="h-4 w-4" aria-hidden />{BLOCKS.find((b) => b.type === (dragged.kind === 'saved' ? dragged.block.type : dragged.type))?.name}</div>}</DragOverlay>, document.body)}
     </DndContext>
   );
 }
