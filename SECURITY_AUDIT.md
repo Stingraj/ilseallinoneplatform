@@ -42,8 +42,7 @@ Reading across customers is tested for all 46 tables: another customer's login g
 
 | Item | Note |
 |---|---|
-| Next.js 16.4.2 | Seven known problems, rated moderate. Fixed in 16.5.3. Not upgraded here, because it affects the whole site and should be tested on its own |
-| `semver` (used by `sharp`) | One known problem, rated moderate. `npm audit fix` solves it |
+| `postcss-selector-parser` (used by `@tailwindcss/typography`) | Two known problems, rated moderate. Only used while the site is built, on our own styles. No fixed version of the typography package yet |
 | Single sign-on | Not built |
 | Two-step sign-in is each person's choice | An owner cannot require it from the whole team yet |
 | WordPress plugin and libraries | Not part of the review |
