@@ -48,6 +48,8 @@ before(async () => {
   const has = await ok<{ id: string } | null>(db.from('mk_workspaces').select('id').eq('is_studio', true).maybeSingle());
   studio = has?.id ?? (await ok<string>(db.rpc('mk_create_workspace', { p_name: 'Studio', p_slug: `studio-${RUN}`, p_user: ilse.id, p_email: OWNER, p_plan: 'studio', p_studio: true })));
 });
+/** The tests next to this one start the real worker. It must not send today's notes to a phone whose notes are counted here for 2030, so the marks are there before the phone signs up. */
+const notToday = (device: { endpoint: string; keys: object; timezone: string }) => ok(db.from('app_devices').insert({ ...device, user_id: ilse.id, reminded_on: '2030-04-30', painting_on: '2030-04-30' }).select());
 /** Lets the studio send for the length of one test. */
 async function withMail(run: () => Promise<void>) {
   const host = `studio-${RUN}.example.com`;
@@ -166,6 +168,7 @@ test('a new message reaches the owner’s phone and mailbox, and the morning not
   const sign = (d: object, method = 'POST') => ilse.call('device', method, JSON.stringify(d));
   assert.equal((await sign({ ...device, endpoint: 'https://127.0.0.1/x' })).status, 422, 'the server calls no other address');
   assert.equal((await sign({ ...device, keys: { p256dh: 'AA', auth: 'AA' } })).status, 422);
+  await notToday(device);
   for (let i = 0; i < 2; i++) assert.equal((await sign(device)).status, 200);
   assert.equal((await ok<unknown[]>(db.from('app_devices').select('id').eq('endpoint', device.endpoint))).length, 1);
   const pushes = async () => ((await (await fetch(`${GATE}/__sink`)).json()) as { path: string }[]).filter((c) => c.path === `/sink/fcm.googleapis.com/fcm/send/${RUN}`);
@@ -262,6 +265,7 @@ test('the painting reminder comes at the time on the phone’s own clock, once',
   const key = createECDH('prime256v1');
   const device = { endpoint: `https://fcm.googleapis.com/fcm/send/paint-${RUN}`, keys: { p256dh: key.generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') }, timezone: 'America/New_York' };
   const pushes = async () => ((await (await fetch(`${GATE}/__sink`)).json()) as { path: string }[]).filter((c) => c.path === `/sink/fcm.googleapis.com/fcm/send/paint-${RUN}`).length;
+  await notToday(device);
   assert.equal((await ilse.call('device', 'POST', JSON.stringify(device))).status, 200);
   try {
     assert.equal((await ilse.change({ type: 'painting-times', id: 'times', on: true, days: [3, 9], at: '10:00' })).status, 422, 'a ninth day');
