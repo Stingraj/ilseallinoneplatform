@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronRight, X } from 'lucide-react';
 import { dayName, localDay, moment, money } from '@/lib/app/format';
 import { change, pictureOf } from '@/lib/app/store';
@@ -53,7 +53,7 @@ function NewTask({ today, onDone }: { today: string; onDone: () => void }) {
   );
 }
 
-export function Today({ studio }: { studio: Snapshot }) {
+export function Today({ studio, helper }: { studio: Snapshot; helper: ReactNode }) {
   const today = localDay();
   const [adding, setAdding] = useState(false);
   const [all, setAll] = useState(false);
@@ -71,10 +71,12 @@ export function Today({ studio }: { studio: Snapshot }) {
       <header className="flex min-h-44 items-start justify-between gap-4">
         <div className="pt-2">
           <Title className="text-[35px] leading-none">{weekday}<br />{date}</Title>
-          {quiet && <p className="mt-3 max-w-[18ch] text-[17px] leading-snug text-stone">Nothing is waiting for you. A good day to paint.</p>}
+          {quiet && !helper && <p className="mt-3 max-w-[18ch] text-[17px] leading-snug text-stone">Nothing is waiting for you. A good day to paint.</p>}
         </div>
         <Hanging studio={studio} today={today} />
       </header>
+
+      {helper}
 
       {messages.length > 0 && (
         <section aria-labelledby="waiting">

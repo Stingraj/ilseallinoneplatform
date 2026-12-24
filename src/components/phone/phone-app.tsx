@@ -7,6 +7,9 @@ import { forget, getServerState, getState, start, subscribe, sync, type State } 
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { Add } from './add';
+import { Cheer } from './helper/cheer';
+import { HelperScreen } from './helper/helper-screen';
+import { nameOf, TodayHelper } from './helper/today-helper';
 import { MessageScreen, Messages } from './messages';
 import { InstallHelp, More, watchForInstall } from './more';
 import { go, useScreen, useScreenChange } from './nav';
@@ -98,13 +101,14 @@ export function PhoneApp() {
   const elsewhere = refused.filter((j) => subject(j) !== screen.id);
   const waiting = new Set(unsent.map(subject));
   const screens = {
-    today: () => <Today key={today} studio={view} />,
+    today: () => <Today key={today} studio={view} helper={state.helper.on ? <TodayHelper studio={view} helper={state.helper} offline={state.offline} unsent={unsent.length} /> : null} />,
     works: () => <Works studio={view} waiting={waiting} />,
     work: () => <WorkScreen studio={view} id={screen.id} jobs={jobs} />,
     add: () => <Add studio={view} />,
     messages: () => <Messages studio={view} jobs={jobs} />,
     message: () => <MessageScreen studio={view} id={screen.id} jobs={jobs} offline={state.offline} />,
-    more: () => <More studio={view} />,
+    more: () => <More studio={view} helper={state.helper} />,
+    helper: () => <HelperScreen studio={view} helper={state.helper} offline={state.offline} unsent={unsent.length} />,
   };
   return (
     <>
@@ -118,6 +122,7 @@ export function PhoneApp() {
         </div>
         {(screens[screen.name as keyof typeof screens] ?? screens.today)()}
       </main>
+      {state.helper.on && <Cheer who={state.helper.who} name={nameOf(state.helper)} />}
       <Bar name={screen.name} waiting={view.enquiries.filter(isWaiting).length} />
     </>
   );

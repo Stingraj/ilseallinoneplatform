@@ -1,5 +1,6 @@
 import { applyJob, nextJob, subject, withJobs, WAITING, type Job, type NewJob } from './jobs';
 import { preparedPhotograph } from '@/lib/website/prepared-photographs';
+import { modelOf, portraitOf, WHO, type Who } from './characters';
 import type { Answer, Snapshot, Work } from './types';
 
 /**
@@ -20,10 +21,13 @@ export interface State {
   /** The last attempt did not reach the studio. */
   offline: boolean;
   problem: string | null;
+  helper: Helper;
 }
+/** The character that helps, as chosen on this phone. met: it has introduced itself. */
+export interface Helper { who: Who; names: Partial<Record<Who, string>>; on: boolean; met: boolean }
 
 const NAME = 'ilse-studio';
-const initial: State = { ready: false, saved: null, jobs: [], view: null, session: 'ok', busy: false, offline: false, problem: null };
+const initial: State = { ready: false, saved: null, jobs: [], view: null, session: 'ok', busy: false, offline: false, problem: null, helper: { who: 'dolphin', names: {}, on: true, met: false } };
 let state = initial;
 const listeners = new Set<() => void>();
 export const getState = () => state;
@@ -95,8 +99,18 @@ export async function change(input: NewJob): Promise<Job> {
   const job = { ...input, at: at.toISOString(), key: `${at.toISOString()}-${String(count++).padStart(4, '0')}` } as Job;
   await db('jobs', 'readwrite', (s) => s.put(job));
   if (!state.jobs.some((j) => j.key === job.key)) set({ jobs: [...state.jobs, job] });
+  told.forEach((listener) => listener(job));
   void sync();
   return job;
+}
+const told = new Set<(job: Job) => void>();
+/** Hears of every change that is made here, as soon as the phone has it. */
+export const onChange = (listener: (job: Job) => void) => { told.add(listener); return () => { told.delete(listener); }; };
+
+/** Another character, another name, or none at all. Only this phone knows. */
+export function setHelper(values: Partial<Helper>) {
+  set({ helper: { ...state.helper, ...values } });
+  void remember('helper', state.helper).catch(() => undefined); // it is only forgotten again
 }
 async function drop(key: string) {
   await db('jobs', 'readwrite', (s) => s.delete(key));
@@ -133,7 +147,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<{ status: numb
     // Somebody else signed in on this phone. Nothing of the person before may stay, or be sent in their name.
     await db('jobs', 'readwrite', (s) => s.clear());
     await db('memory', 'readwrite', (s) => s.clear());
-    set({ jobs: [], saved: null });
+    set({ jobs: [], saved: null, helper: initial.helper });
     return call(path === '/api/app/data' ? path : '/api/app/data');
   }
   if (response.status === 401 || response.status === 403) {
@@ -202,11 +216,15 @@ export function sync(): Promise<void> {
 function keep(snapshot: Snapshot) {
   const pictures = [...new Set(snapshot.works.flatMap((w) => [pictureOf(w, true), pictureOf(w)]))].filter((url) => url && !url.startsWith('blob:'));
   const files = performance.getEntriesByType('resource').map((r) => r.name).filter((name) => name.startsWith(`${location.origin}/_next/static/`));
+  if (state.helper.on) files.push(...[modelOf(state.helper.who), ...WHO.map(portraitOf)].map((path) => location.origin + path));
   navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ type: 'keep', files, pictures })).catch(() => undefined);
 }
 
+/** After something was loaded that the app did not start with, such as the 3D character. */
+export const keepNow = () => { if (state.saved && !state.offline) keep(state.saved); };
+
 export async function start(): Promise<() => void> {
-  try { set({ saved: (await recall<Snapshot>('snapshot')) ?? null, jobs: await readJobs(), ready: true }); } catch { set({ ready: true, problem: 'This browser does not let the app keep anything, for example in a private window. It works only with a signal.' }); }
+  try { set({ saved: (await recall<Snapshot>('snapshot')) ?? null, jobs: await readJobs(), helper: { ...initial.helper, ...(await recall<Helper>('helper')) }, ready: true }); } catch { set({ ready: true, problem: 'This browser does not let the app keep anything, for example in a private window. It works only with a signal.' }); }
   const again = () => { if (document.visibilityState === 'visible') void sync(); };
   window.addEventListener('online', again);
   document.addEventListener('visibilitychange', again);

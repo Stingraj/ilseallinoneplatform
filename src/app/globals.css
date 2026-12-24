@@ -138,6 +138,10 @@
   }
 }
 
+/* The phone app's character comes up from below. */
+.cheer { animation: cheer-in .45s cubic-bezier(.2, 1.2, .4, 1) both; }
+@keyframes cheer-in { from { transform: translateY(115%); } }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -15,8 +15,11 @@ async function keepShell(response, extra) {
   const html = await response.clone().text();
   const files = new Set([...html.matchAll(/\/_next\/static\/[^"'\\\s)>]+/g)].map((m) => m[0]).concat((extra || []).map((u) => new URL(u).pathname + new URL(u).search)));
   const cache = await caches.open(SHELL);
+  const before = await cache.match('/app');
+  const same = before && (await before.text()) === html;
   for (const file of files) if (!(await cache.match(file))) { const r = await fetch(file); if (!r.ok) return; await cache.put(file, r); }
   await cache.put('/app', response);
+  if (same) return; // the same version: what it loaded later stays too
   for (const request of await cache.keys()) { const u = new URL(request.url); if (u.pathname !== '/app' && !files.has(u.pathname + u.search)) await cache.delete(request); }
 }
 
@@ -56,7 +59,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   const picture = url.pathname === '/_next/image' || url.pathname.startsWith('/site/works/') || url.pathname.includes('/storage/v1/object/public/');
-  if (!picture && !(url.origin === self.location.origin && url.pathname.startsWith('/_next/static/'))) return;
+  if (!picture && !(url.origin === self.location.origin && /^\/(_next\/static|characters)\//.test(url.pathname))) return;
   event.respondWith(caches.match(request.url, { cacheName: picture ? PICTURES : SHELL }).then((kept) => kept || fetch(request)));
 });
 

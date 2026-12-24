@@ -73,6 +73,8 @@ Needs steps 1 and 2. There is nothing to submit to an app store: the app is the 
 - **Morning reminder:** sent once a day between 8:00 and 20:00 on the phone's own clock, by the same background job as the marketing platform.
 - **Replies:** go out by themselves once an email service and a verified sending domain are connected under Marketing. Until then the app opens the phone's own mail app with the text filled in.
 
+- **Helper:** a dolphin, a baby or a butterfly on Today. Press its name to ask it something, choose another one, rename it or send it away. Nothing to set up. What it says comes from the studio's own data and fixed texts in `src/lib/app/helper.ts`; no AI service is involved.
+
 Only the owner of the studio can use the app, not team members or customers of the marketing platform.
 
 ### Two-step sign-in

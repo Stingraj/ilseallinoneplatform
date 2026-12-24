@@ -161,6 +161,8 @@ Installed from the website at `/app`. Tested as an emulated iPhone, not on a rea
 | Works without a signal; changes are sent when it is back | Tested |
 | Notifications: new messages, and the day's list in the morning | Awaiting configuration |
 | To-do list, shared with the studio | Tested |
+| A 3D helper that moves in real time: dolphin, baby or butterfly, each with its own name | Tested |
+| The helper says what is waiting, answers eight how-to questions, and is glad about a sale or a finished task | Tested |
 
 ## Mailchimp features that are not here
 

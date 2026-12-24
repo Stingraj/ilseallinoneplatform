@@ -4,7 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ChevronRight, Share, SquarePlus } from 'lucide-react';
 import { moment } from '@/lib/app/format';
 import { isApple, isInstalled, pushState, turnOff, turnOn, type PushState } from '@/lib/app/push-client';
-import { forget, waiting } from '@/lib/app/store';
+import { CHARACTERS, portraitOf } from '@/lib/app/characters';
+import { forget, waiting, type State } from '@/lib/app/store';
 import type { Snapshot } from '@/lib/app/types';
 import { createClient } from '@/lib/supabase/client';
 import { Btn, Heading, Notice, Title, Toggle } from './ui';
@@ -65,7 +66,7 @@ function Notifications({ studio }: { studio: Snapshot }) {
 
 const PLACES = [['/studio', 'The whole studio'], ['/studio/marketing', 'Email and marketing'], ['/studio/sales', 'Sales'], ['/studio/account', 'Password and two-step sign-in'], ['/', 'Your website']] as const;
 
-export function More({ studio }: { studio: Snapshot }) {
+export function More({ studio, helper }: { studio: Snapshot; helper: State['helper'] }) {
   const [lost, setLost] = useState(0);
   const [leaving, setLeaving] = useState(false);
   async function leave(sure: boolean) {
@@ -80,6 +81,15 @@ export function More({ studio }: { studio: Snapshot }) {
     <div className="space-y-9 pt-2">
       <Title>More</Title>
       <InstallHelp />
+      <section aria-labelledby="helper">
+        <Heading id="helper">Your helper</Heading>
+        <a href="#helper" className="mt-2 flex min-h-20 items-center gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a small file that the service worker keeps */}
+          <img src={portraitOf(helper.who)} alt="" className="h-20 w-16 shrink-0 object-contain" />
+          <span className="min-w-0 flex-1"><span className="block text-[17px]">{helper.names[helper.who] || CHARACTERS[helper.who].name}</span><span className="block text-[15px] leading-snug text-stone">{helper.on ? 'Ask something, or choose another one' : 'Not here at the moment. Ask it back?'}</span></span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-stone" aria-hidden />
+        </a>
+      </section>
       <Notifications studio={studio} />
       <section aria-labelledby="places">
         <Heading id="places">Open</Heading>

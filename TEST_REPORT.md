@@ -6,7 +6,7 @@
 
 | Test | Result | Run it again |
 |---|---|---|
-| Unit tests | 107 passed | `npm test` |
+| Unit tests | 112 passed | `npm test` |
 | Integration tests | 25 passed | `npm run test:integration` (needs the local stack) |
 | Database: apply, check rules, roll back, apply again | Passed | `scripts/test-migrations.sh` |
 | Types | No errors | `npm run typecheck` |
@@ -28,6 +28,7 @@
 - **Two-step sign-in:** turning on, wrong and right codes, magic link, lost phone, new recovery code, turning off. With only the password: no page, no route and no database row.
 - **Screens:** every studio, marketing and public page, 50 in all, opened with realistic data at desktop and phone size: no errors, nothing without a name for screen readers except hidden helper fields, no sideways scrolling.
 - **Phone app:** as an emulated iPhone: opening without a signal, a new work with a straightened photo, a sale and a to-do made offline, closing the app, and everything arriving once when the signal is back; a refused change; a reply through the studio and through the mail app; the morning note; pressing a notification; signing out leaves nothing behind.
+- **Helper in the phone app:** all three characters, choosing and renaming them, turning one with a finger, a sale, a finished task, sending it away and calling it back. Without a signal, on a phone without 3D, and with reduced motion.
 - **Passwords:** a forgotten password by email, a new one, the old devices signed out.
 
 ## What was not tested
@@ -35,7 +36,7 @@
 | Not tested | Why |
 |---|---|
 | The live site with a database | The website is published, but the database changes are not applied yet |
-| The phone app on a real iPhone or Android phone | Only an emulated iPhone in Chromium was used. Installing, the camera and notifications through Apple and Google need a real phone |
+| The phone app on a real iPhone or Android phone | Only an emulated iPhone in Chromium was used. Installing, the camera, notifications through Apple and Google, and how smoothly the 3D helper moves need a real phone |
 | Two-step sign-in with a real phone | The codes were calculated by the test, the way an authenticator app does |
 | Resend, Amazon SES, Postal, Twilio, WhatsApp, Meta, LinkedIn, Shopify, WooCommerce, Stripe, AI providers | No accounts. The code follows their documentation, and the answers were played by a stand-in |
 | Whether emails reach the inbox | Needs a real domain with a sending history |
