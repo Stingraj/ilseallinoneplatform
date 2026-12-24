@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function ExhibitionsPage() {
   const supabase = await requireOwnerPage();
-  const { data } = await supabase.from('exhibitions').select('*, exhibition_artworks(artwork_id)').order('start_date', { ascending: false, nullsFirst: true });
+  const { data } = await supabase.from('exhibitions').select('*, exhibition_artworks(artwork_id, artworks(image_url))').order('start_date', { ascending: false, nullsFirst: true });
   const today = new Date().toISOString().slice(0, 10);
   const exhibitions = data ?? [];
 
@@ -26,12 +26,14 @@ export default async function ExhibitionsPage() {
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {exhibitions.map((exhibition) => {
             const upcoming = !exhibition.end_date || exhibition.end_date >= today;
+            // Without a cover of its own, a show is recognised by one of its works.
+            const cover = exhibition.cover_image_url ?? exhibition.exhibition_artworks?.map((e: { artworks: { image_url: string | null } | null }) => e.artworks?.image_url).find(Boolean);
             return (
               <li key={exhibition.id}>
                 <Link href={`/studio/exhibitions/${exhibition.id}`} className="studio-card block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
                   <div className="aspect-[16/9] bg-[#FFF3EB]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {exhibition.cover_image_url && <img src={exhibition.cover_image_url} alt="" className="h-full w-full object-cover" />}
+                    {cover && <img src={cover} alt="" className="h-full w-full object-cover" />}
                   </div>
                   <div className="p-4">
                     <div className="mb-2 flex gap-2">

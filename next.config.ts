@@ -61,8 +61,13 @@ const nextConfig: NextConfig = {
       { source: '/studio/marketing/:path*', headers: securityHeaders.map((h) => (h.key === 'Content-Security-Policy' ? { ...h, value: h.value.replace('img-src ', 'img-src https: ') } : h)) },
       // The scripts that other websites load, and the notification service worker, must always be fresh.
       { source: '/marketing/:path*', headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }, { key: 'Cache-Control', value: 'public, max-age=300' }, { key: 'X-Content-Type-Options', value: 'nosniff' }] },
+      // The 3D characters. Their address changes with every new edition (src/lib/app/characters.ts).
+      { source: '/characters/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       // Private areas are never indexed.
       { source: '/studio/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      { source: '/app/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      // The phone app updates through this file, so it is asked for again every time.
+      { source: '/app-sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
       { source: '/viewing/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
     ];
   },

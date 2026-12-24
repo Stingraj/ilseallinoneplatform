@@ -10,7 +10,18 @@ const STORAGE_KEYS = {
   PREVIEW_TEXT: 'esc_preview_text',
 };
 
+const defaults = () => ({
+  webhookUrl: DEFAULT_WEBHOOK_URL,
+  templateType: 'custom_announcement',
+  template1Data: null,
+  template2Data: null,
+  customRawHtml: null,
+  subject: 'Special Announcement: What’s New',
+  previewText: ''
+});
+
 export function loadSavedState() {
+  if (typeof window === 'undefined') return defaults(); // the server has no browser storage
   try {
     let webhookUrl = localStorage.getItem(STORAGE_KEYS.WEBHOOK_URL);
     if (!webhookUrl || webhookUrl.includes('YOUR_WEBHOOK_ID') || webhookUrl.includes('7b7080c5-9fa9-4822-8132-ee6c78423f73')) {
@@ -40,15 +51,7 @@ export function loadSavedState() {
     };
   } catch (e) {
     console.error('Error loading state from localStorage:', e);
-    return {
-      webhookUrl: DEFAULT_WEBHOOK_URL,
-      templateType: 'custom_announcement',
-      template1Data: null,
-      template2Data: null,
-      customRawHtml: null,
-      subject: 'Special Announcement: What’s New',
-      previewText: ''
-    };
+    return defaults();
   }
 }
 

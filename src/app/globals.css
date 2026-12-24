@@ -128,6 +128,23 @@
   }
 }
 
+/* Phones and tablets: an iPhone zooms into every field with smaller letters, and fingers need larger buttons. */
+@media (pointer: coarse) {
+  .studio :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) {
+    font-size: 16px;
+  }
+  .studio main :is(button, select):not([role='checkbox'], [role='switch'], [role='radio']) {
+    min-height: 40px;
+  }
+}
+
+/* The phone app's character comes up from below. */
+.cheer { animation: cheer-in .45s cubic-bezier(.2, 1.2, .4, 1) both; }
+/* The photos of a painting, one after the other. */
+.grow-in { animation: grow-in .5s ease both; }
+@keyframes grow-in { from { opacity: 0; } }
+@keyframes cheer-in { from { transform: translateY(115%); } }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

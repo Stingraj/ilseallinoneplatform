@@ -1,3 +1,4 @@
+import { isPushAddress } from '@/lib/app/push-keys';
 import { must, service } from '@/lib/marketing/db';
 import { hashAddress, verify } from '@/lib/marketing/tokens';
 import { ipOf, kick, under } from '@/lib/marketing/public';
@@ -10,7 +11,6 @@ export const maxDuration = 60;
  * Website activity from /marketing/track.js. The tracking key is public, so it only names the workspace. Who the
  * visitor is comes from the signed token in a message link, and orders are never accepted here: they would be forgeable.
  */
-const PUSH_HOSTS = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/;
 const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, POST', 'cache-control': 'no-store' };
 const answer = (status: number, body: unknown = null) => (body ? Response.json(body, { status, headers }) : new Response(null, { status, headers }));
 const byKey = (key: unknown) => (typeof key === 'string' && /^[0-9a-f]{24}$/.test(key) ? must<{ id: string; settings: { vapid_public?: string }; status: string } | null>(service().from('mk_workspaces').select('id, settings, status').eq('tracking_key', key).maybeSingle()) : Promise.resolve(null));
@@ -39,10 +39,7 @@ export async function POST(request: Request) {
 
   if (input.type === 'push') {
     const { endpoint, keys } = data as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
-    let host = '';
-    try { const url = new URL(String(endpoint)); if (url.protocol === 'https:') host = url.hostname; } catch { /* refused below */ }
-    // The server will call this address later, so only the browser makers' own push services are accepted.
-    if (!PUSH_HOSTS.test(host) || !keys?.p256dh || !keys.auth) return answer(400);
+    if (!isPushAddress(endpoint) || !keys?.p256dh || !keys.auth) return answer(400);
     await must(service().from('mk_push_subscriptions').upsert({ workspace_id: workspace.id, contact_id: contact.id, endpoint, keys: { p256dh: String(keys.p256dh).slice(0, 200), auth: String(keys.auth).slice(0, 60) } }, { onConflict: 'endpoint' }).select('id'));
     return answer(204);
   }

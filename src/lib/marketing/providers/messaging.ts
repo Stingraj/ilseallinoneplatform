@@ -1,5 +1,5 @@
-import { generateVAPIDKeys, sendNotification } from 'web-push';
-import { api, ProviderError } from '../http.ts';
+import { generateRequestDetails, generateVAPIDKeys } from 'web-push';
+import { api, providerUrl, ProviderError } from '../http.ts';
 import type { Credentials } from './email.ts';
 
 export const GRAPH = () => `https://graph.facebook.com/${/^v\d+\.\d$/.test(process.env.META_GRAPH_VERSION ?? '') ? process.env.META_GRAPH_VERSION : 'v27.0'}`;
@@ -34,13 +34,16 @@ export async function sendWhatsApp(c: Credentials, message: { to: string; templa
 }
 
 export const createPushKeys = () => generateVAPIDKeys();
-export async function sendPush(keys: { publicKey: string; privateKey: string; contact: string }, subscription: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: { title: string; body: string; url: string }): Promise<void> {
+/** contact: an email address or this website's address, for the push service to turn to when something goes wrong. */
+export async function sendPush(keys: { publicKey: string; privateKey: string; contact: string }, subscription: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: { title: string; body: string; url: string; tag?: string }): Promise<void> {
+  const subject = keys.contact.startsWith('https://') ? keys.contact : `mailto:${keys.contact}`;
+  let status = 0;
   try {
-    await sendNotification(subscription, JSON.stringify(payload), { vapidDetails: { subject: `mailto:${keys.contact}`, publicKey: keys.publicKey, privateKey: keys.privateKey }, TTL: 86400, timeout: 10_000 });
-  } catch (error) {
-    const status = (error as { statusCode?: number }).statusCode ?? 0;
-    throw new ProviderError(`The browser's push service answered ${status || 'nothing'}`, { permanent: status >= 400 && status < 500 && status !== 429, gone: status === 404 || status === 410, status });
-  }
+    const request = generateRequestDetails(subscription, JSON.stringify(payload), { vapidDetails: { subject, publicKey: keys.publicKey, privateKey: keys.privateKey }, TTL: 86400 });
+    const headers = Object.fromEntries(Object.entries(request.headers).filter(([name]) => name.toLowerCase() !== 'content-length').map(([name, value]) => [name, String(value)]));
+    status = (await fetch(providerUrl(request.endpoint), { method: 'POST', headers, body: new Uint8Array(request.body), signal: AbortSignal.timeout(10_000), redirect: 'error', cache: 'no-store' })).status;
+  } catch { /* no answer: worth another try */ }
+  if (status < 200 || status >= 300) throw new ProviderError(`The browser's push service answered ${status || 'nothing'}`, { permanent: status >= 400 && status < 500 && status !== 429, gone: status === 404 || status === 410, status });
 }
 
 export async function testMessaging(id: string, c: Credentials): Promise<string> {

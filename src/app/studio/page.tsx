@@ -5,7 +5,11 @@ import { EmptyState } from '@/components/studio/empty-state';
 import { MetricCard } from '@/components/studio/metric-card';
 import { PageHeader } from '@/components/studio/page-header';
 import { SetupNotice } from '@/components/studio/setup-notice';
-import { formatCurrency } from '@/lib/catalog';
+import { StudioHelper } from '@/components/studio/studio-helper';
+import { isCurrent } from '@/lib/app/painting';
+import { loadPainting } from './painting/load';
+import { TodoList } from './todo-list';
+import { formatCurrency, isSale } from '@/lib/catalog';
 import { MIGRATION_HINT, isMissingSchema, requireOwnerPage } from '@/lib/studio/data';
 
 export const dynamic = 'force-dynamic';
@@ -24,19 +28,22 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const supabase = await requireOwnerPage();
   const today = new Date().toISOString().slice(0, 10);
 
-  const [artworks, sales, enquiries, campaigns, views, exhibitions] = await Promise.all([
+  const [artworks, sales, enquiries, campaigns, views, exhibitions, reminders, desk] = await Promise.all([
     supabase.from('artworks').select('id, title, status, image_url, created_at, updated_at').order('updated_at', { ascending: false }),
-    supabase.from('sales').select('id, sale_price, discount, commission_percentage, sale_date').gte('sale_date', since.slice(0, 10)),
+    supabase.from('sales').select('id, sale_price, discount, commission_percentage, sale_date, status').gte('sale_date', since.slice(0, 10)),
     supabase.from('enquiries').select('id, name, message, status, created_at, artwork_id').gte('created_at', since).order('created_at', { ascending: false }),
     supabase.from('email_campaign_log').select('id, recipient_count, dispatch_mode, succeeded, created_at').gte('created_at', since),
     supabase.from('analytics_events').select('id', { count: 'exact', head: true }).eq('event', 'artwork_view').gte('created_at', since),
     supabase.from('exhibitions').select('id, title, venue, start_date, end_date').gte('end_date', today).order('start_date').limit(4),
+    supabase.from('reminders').select('id, title, due_date, related_type, related_id').eq('status', 'pending').order('due_date', { nullsFirst: false }).limit(30),
+    loadPainting(supabase).catch(() => null), // the overview does without it
   ]);
+  const easel = desk?.paintings.find(isCurrent);
 
   const allArtworks = artworks.data ?? [];
   const available = allArtworks.filter((a) => a.status === 'Available').length;
   const sold = allArtworks.filter((a) => a.status === 'Sold').length;
-  const salesRows = sales.data ?? [];
+  const salesRows = (sales.data ?? []).filter(isSale);
   const salesTotal = salesRows.reduce((sum, sale) => {
     const price = Number(sale.sale_price ?? 0);
     const discounted = price * (1 - Number(sale.discount ?? 0) / 100);
@@ -68,7 +75,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
       {studioSchemaMissing && <SetupNotice title="Some metrics are not connected yet">{MIGRATION_HINT}</SetupNotice>}
 
-      <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StudioHelper
+        notes={desk?.notes ?? []}
+        line={easel ? `${easel.title} is on the easel.` : 'What are you painting?'}
+        go={desk ? { label: easel ? 'Open it' : 'Start a diary', href: '/studio/painting' } : undefined}
+      />
+
+      <section aria-label="Key figures" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Artworks in the archive" value={String(allArtworks.length)} hint={`${available} available · ${sold} sold`} icon={Images} accent="#5B8DEF" />
         <MetricCard
           label="Sales (net of discount & commission)"
@@ -93,7 +106,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         />
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <section className="studio-card p-6 xl:col-span-2" aria-labelledby="recent-artworks">
           <div className="mb-5 flex items-center justify-between">
             <h2 id="recent-artworks" className="font-studio text-lg font-semibold">Recently updated artworks</h2>
@@ -166,6 +179,11 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
               ))}
             </ul>
           )}
+        </section>
+
+        <section className="studio-card p-6" aria-labelledby="to-do">
+          <h2 id="to-do" className="mb-3 font-studio text-lg font-semibold">To do</h2>
+          <TodoList key={(reminders.data ?? []).map((r) => r.id).join()} tasks={(reminders.data ?? []).map((r) => ({ ...r, done: false }))} />
         </section>
 
         <section className="studio-card p-6" aria-labelledby="upcoming">

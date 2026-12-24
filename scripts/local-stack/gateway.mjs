@@ -33,8 +33,9 @@ http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/storage/v1/object/')) {
     const key = decodeURIComponent(url.pathname.replace('/storage/v1/object/', '').replace(/^public\//, ''));
     const file = path.join(FILES, path.normalize(`/${key}`));
+    if (/^\/storage\/v1\/object\/public\/painting-diary\//.test(url.pathname)) return json(res, 400, { message: 'Bucket not found' }); // a private bucket
     if (req.method === 'GET') { if (!fs.existsSync(file)) return json(res, 404, {}); res.writeHead(200, { ...cors, 'content-type': fs.existsSync(`${file}.type`) ? fs.readFileSync(`${file}.type`) : 'application/octet-stream' }); return fs.createReadStream(file).pipe(res); }
-    if (req.method === 'DELETE') { res.writeHead(200, cors); return res.end('[]'); }
+    if (req.method === 'DELETE') { for (const name of JSON.parse((await read(req)).toString() || '{}').prefixes ?? []) fs.rmSync(path.join(file, path.normalize(`/${name}`)), { force: true }); res.writeHead(200, cors); return res.end('[]'); }
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const body = await read(req);
     fs.writeFileSync(file, body); fs.writeFileSync(`${file}.type`, req.headers['content-type'] ?? '');

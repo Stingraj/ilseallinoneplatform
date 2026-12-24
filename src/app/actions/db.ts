@@ -3,7 +3,8 @@
 import { getOwnerClient } from '@/lib/auth/require-owner';
 import { revalidatePath } from 'next/cache';
 import { v4 as uuidv4 } from 'uuid';
-import { normalizeArtworkStatus } from '@/lib/catalog';
+import { settleArtwork } from '@/lib/studio/sales';
+import { isSale, normalizeArtworkStatus, SALE_STATUSES, type SaleStatus } from '@/lib/catalog';
 
 function getStoragePathFromPublicUrl(url: string | null | undefined, bucket: string) {
   if (!url) return null;
@@ -38,7 +39,7 @@ export async function addArtworkAction(formData: FormData) {
     const dimensions = formData.get('dimensions') as string;
     const yearStr = formData.get('year') as string;
     const priceStr = formData.get('price') as string;
-    const is_price_visible = formData.get('is_price_visible') !== 'false';
+    const is_price_visible = formData.get('is_price_visible') === 'true';
     const currency = formData.get('currency') as string;
     const status = formData.get('status') as string;
     const series = formData.get('series') as string;
@@ -148,12 +149,6 @@ export async function updateArtworkAction(id: string, formData: FormData) {
     let finalImageUrl = currentImageUrl;
 
     if (newImageFile && newImageFile.size > 0) {
-      // Delete old image from storage if it exists
-      const oldPath = getStoragePathFromPublicUrl(currentImageUrl, 'artwork-images');
-      if (oldPath) {
-        await supabase.storage.from('artwork-images').remove([oldPath]);
-      }
-
       const buffer = Buffer.from(await newImageFile.arrayBuffer());
       const fileName = `${uuidv4()}.jpg`;
       const filePath = `artworks/${fileName}`;
@@ -206,6 +201,10 @@ export async function updateArtworkAction(id: string, formData: FormData) {
       return { success: false, error: `Database error: ${updateError.message}` };
     }
 
+    // The old picture goes last. If the upload or the update fails, the artwork still has it.
+    const oldPath = finalImageUrl !== currentImageUrl ? getStoragePathFromPublicUrl(currentImageUrl, 'artwork-images') : null;
+    if (oldPath) await supabase.storage.from('artwork-images').remove([oldPath]);
+
     revalidatePath('/studio/archive');
     revalidatePath(`/studio/archive/${id}`);
     revalidatePublicSite();
@@ -234,13 +233,6 @@ export async function deleteArtworkAction(id: string) {
       return { success: false, error: `Failed to fetch artwork: ${fetchError.message}` };
     }
 
-    if (artwork?.image_url) {
-      const path = getStoragePathFromPublicUrl(artwork.image_url, 'artwork-images');
-      if (path) {
-        await supabase.storage.from('artwork-images').remove([path]);
-      }
-    }
-
     const { error: deleteError } = await supabase
       .from('artworks')
       .delete()
@@ -248,6 +240,13 @@ export async function deleteArtworkAction(id: string) {
 
     if (deleteError) {
       return { success: false, error: `Failed to delete artwork from database: ${deleteError.message}` };
+    }
+
+    if (artwork?.image_url) {
+      const path = getStoragePathFromPublicUrl(artwork.image_url, 'artwork-images');
+      if (path) {
+        await supabase.storage.from('artwork-images').remove([path]);
+      }
     }
 
     revalidatePath('/studio/archive');
@@ -322,7 +321,7 @@ export async function deleteSaleAction(id: string) {
 
     const { data: sale, error: fetchError } = await supabase
       .from('sales')
-      .select('artwork_id')
+      .select('artwork_id, status')
       .eq('id', id)
       .maybeSingle();
 
@@ -342,36 +341,8 @@ export async function deleteSaleAction(id: string) {
     }
 
     if (artworkId) {
-      const { data: remainingSales, error: remainingError } = await supabase
-        .from('sales')
-        .select('id')
-        .eq('artwork_id', artworkId)
-        .limit(1);
-
-      if (remainingError) {
-        return {
-          success: false,
-          error: `Sale removed, but artwork status could not be refreshed: ${remainingError.message}`,
-        };
-      }
-
-      if (!remainingSales || remainingSales.length === 0) {
-        const { error: artworkError } = await supabase
-          .from('artworks')
-          .update({
-            status: 'Available',
-            sale_price: null,
-          })
-          .eq('id', artworkId)
-          .eq('status', 'Sold');
-
-        if (artworkError) {
-          return {
-            success: false,
-            error: `Sale removed, but artwork status could not be updated: ${artworkError.message}`,
-          };
-        }
-      }
+      const problem = await settleArtwork(supabase, artworkId, sale!.status);
+      if (problem) return { success: false, error: `Sale removed, but artwork status could not be updated: ${problem}` };
     }
 
     revalidatePath('/studio/sales');
@@ -460,6 +431,7 @@ export async function setArtworkFeaturedAction(id: string, isFeatured: boolean) 
 
 interface UpdateSaleData extends SaleData {
   id: string;
+  status: SaleStatus;
 }
 
 export async function updateSaleAction(data: UpdateSaleData) {
@@ -467,6 +439,9 @@ export async function updateSaleAction(data: UpdateSaleData) {
     const { client: supabase, error: authError } = await getAuthenticatedDashboardClient();
     if (!supabase) return { success: false, error: authError };
 
+    if (!SALE_STATUSES.some(([value]) => value === data.status)) return { success: false, error: 'Unknown status' };
+    const { data: before, error: beforeError } = await supabase.from('sales').select('artwork_id, status, sale_price').eq('id', data.id).maybeSingle();
+    if (!before) return { success: false, error: beforeError?.message ?? 'This sale is not here any more.' };
     const { error: saleError } = await supabase
       .from('sales')
       .update({
@@ -477,15 +452,18 @@ export async function updateSaleAction(data: UpdateSaleData) {
         commission_percentage: data.commission_percentage,
         discount: data.discount,
         notes: data.notes.trim() || null,
+        status: data.status,
       })
       .eq('id', data.id);
     if (saleError) return { success: false, error: saleError.message };
 
-    const { error: artworkError } = await supabase
-      .from('artworks')
-      .update({ status: 'Sold', sale_price: data.sale_price })
-      .eq('id', data.artwork_id);
-    if (artworkError) return { success: false, error: artworkError.message };
+    // Only what this changes about the artwork. A new buyer or note does not touch it.
+    const moved = before.artwork_id !== data.artwork_id;
+    let problem: string | null = null;
+    if (moved || before.status !== data.status) problem = await settleArtwork(supabase, data.artwork_id, moved ? 'lead' : before.status);
+    else if (isSale(data) && Number(before.sale_price) !== data.sale_price) problem = (await supabase.from('artworks').update({ sale_price: data.sale_price }).eq('id', data.artwork_id).eq('status', 'Sold')).error?.message ?? null;
+    if (!problem && moved && before.artwork_id) problem = await settleArtwork(supabase, before.artwork_id, before.status);
+    if (problem) return { success: false, error: problem };
 
     revalidatePath('/studio/sales');
     revalidatePath('/studio/archive');

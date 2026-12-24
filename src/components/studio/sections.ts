@@ -6,6 +6,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Mail,
+  Palette,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -24,6 +25,18 @@ export interface StudioSection {
 
 export const STUDIO_SECTIONS: StudioSection[] = [
   { key: 'overview', name: 'Overview', href: '/studio', icon: LayoutDashboard, accent: '#B9A2FF', match: [] },
+  {
+    key: 'painting',
+    name: 'Painting',
+    href: '/studio/painting',
+    icon: Palette,
+    accent: '#F58CC8',
+    match: ['/studio/painting'],
+    links: [
+      { name: 'Diary & painting time', href: '/studio/painting' },
+      { name: 'Helper notes', href: '/studio/painting/notes' },
+    ],
+  },
   {
     key: 'website',
     name: 'Website',

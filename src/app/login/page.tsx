@@ -71,6 +71,19 @@ export default function LoginPage() {
     }
   };
 
+  const handleForgotten = async () => {
+    if (!email) {
+      setError('Enter your email address first. We send you a link to set a new password.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/studio/account?password=new')}` });
+    if (error) setError(error.message);
+    else setMagicLinkSent(true);
+    setLoading(false);
+  };
+
   if (magicLinkSent) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
@@ -78,11 +91,11 @@ export default function LoginPage() {
           <CardHeader className="text-center pb-4">
             <CardTitle className="text-xl font-medium text-gray-900 mb-2">Check your email</CardTitle>
             <CardDescription className="text-gray-500">
-              We sent a magic link to {email}
+              If {email} has an account, a link is on its way.
             </CardDescription>
           </CardHeader>
           <CardContent className="text-center text-sm text-gray-500">
-            Click the link in the email to sign in.
+            Open the link in the email on this device to go on.
           </CardContent>
         </Card>
       </div>
@@ -98,7 +111,7 @@ export default function LoginPage() {
           </Link>
           <CardTitle className="text-xl font-medium text-gray-900">Sign in</CardTitle>
           <CardDescription className="text-gray-500">
-            Access your portfolio dashboard
+            To your studio
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -113,7 +126,7 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
-                placeholder="admin@example.com"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -125,6 +138,7 @@ export default function LoginPage() {
               <Input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="bg-white border-gray-200 focus:border-gray-900"
@@ -137,6 +151,7 @@ export default function LoginPage() {
             >
               {loading ? 'Signing in...' : 'Sign in'}
             </Button>
+            <button type="button" onClick={handleForgotten} disabled={loading} className="mx-auto block min-h-8 text-sm text-gray-600 underline underline-offset-4">Forgot your password, or never had one?</button>
           </form>
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
@@ -153,7 +168,7 @@ export default function LoginPage() {
             disabled={loading}
             className="w-full border-gray-200 text-gray-600 hover:bg-gray-50"
           >
-            Send magic link
+            Email me a link to sign in
           </Button>
         </CardContent>
       </Card>

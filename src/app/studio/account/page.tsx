@@ -7,12 +7,14 @@ import { signedIn } from '@/lib/auth/two-step';
 import { engineReady, service } from '@/lib/marketing/db';
 import { isMissingSchema } from '@/lib/studio/data';
 import { createClient } from '@/lib/supabase/server';
+import { Password } from './password';
 import { TwoStep } from './two-step';
 
 export const metadata: Metadata = { title: 'Your account' };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ recovered?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ recovered?: string; password?: string }> }) {
   const { user } = await signedIn(await createClient());
+  const { recovered, password } = await searchParams;
   if (!user) redirect('/login?next=/studio/account');
   const app = (user.factors ?? []).find((f) => f.status === 'verified');
   // Without a place for the recovery code, a lost phone would lock people out for good. So it cannot be turned on before that exists.
@@ -23,7 +25,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title="Your account" description={`You are signed in as ${user.email}.`} />
-      {(await searchParams).recovered && !app && <SetupNotice title="Your old authenticator app was removed">Two-step sign-in is off now, and your recovery code no longer works. Turn it on again with your new phone. You get a new recovery code.</SetupNotice>}
+      {recovered && !app && <SetupNotice title="Your old authenticator app was removed">Two-step sign-in is off now, and your recovery code no longer works. Turn it on again with your new phone. You get a new recovery code.</SetupNotice>}
+      <Password asked={password === 'new'} email={user.email ?? ''} />
       {ready || app
         ? <TwoStep since={app ? day(app.created_at) : null} recovery={saved?.data ? day(saved.data.created_at) : null} issuer={isStudioOwner(user) ? 'Artist Studio' : process.env.NEXT_PUBLIC_PLATFORM_NAME || 'Linnet'} />
         : isStudioOwner(user)

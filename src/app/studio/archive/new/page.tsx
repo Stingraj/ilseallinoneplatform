@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import {
@@ -38,6 +39,7 @@ export default function NewArtworkPage() {
     dimensions: '',
     year: '',
     price: '',
+    is_price_visible: false,
     currency: 'USD',
     status: 'Available',
     series: '',
@@ -64,7 +66,9 @@ export default function NewArtworkPage() {
     onDrop,
     accept: { 'image/*': ['.jpeg', '.jpg', '.png', '.webp'] },
     maxFiles: 1,
-    maxSize: 10485760, // 10MB
+    // The browser shrinks the photo before it is sent, so the camera's own size is fine.
+    maxSize: 40 * 1024 * 1024,
+    onDropRejected: ([first]) => toast.error(first?.errors[0]?.code === 'file-too-large' ? 'This photo is larger than 40 MB.' : first?.errors[0]?.code === 'too-many-files' ? 'Add one photo at a time.' : 'Use a JPG, PNG or WebP photo.'),
   });
 
   const removeImage = () => {
@@ -92,6 +96,7 @@ export default function NewArtworkPage() {
       data.append('dimensions', formData.dimensions);
       data.append('year', formData.year);
       data.append('price', formData.price);
+      data.append('is_price_visible', String(formData.is_price_visible));
       data.append('currency', formData.currency);
       data.append('status', formData.status);
       data.append('series', formData.series);
@@ -133,7 +138,7 @@ export default function NewArtworkPage() {
         <div>
           <Link href="/studio/archive" className="inline-flex items-center text-slate-500 hover:text-slate-900 mb-2 text-xs font-semibold uppercase tracking-wider transition-colors">
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
+            Back to the archive
           </Link>
           <h1 className="text-3xl font-semibold text-slate-900 tracking-tight">Add New Artwork</h1>
           <p className="text-sm text-slate-500 mt-1">Register a new piece in your catalog.</p>
@@ -157,12 +162,12 @@ export default function NewArtworkPage() {
                     : 'border-slate-200 hover:border-slate-300 bg-slate-50/50'
                 }`}
               >
-                <input {...getInputProps()} />
+                <input {...getInputProps({ 'aria-label': 'Photo of the artwork' })} />
                 <Upload className="w-8 h-8 text-slate-400 mx-auto mb-3" />
                 <p className="text-sm font-semibold text-slate-700">
                   Drop image here or click to upload
                 </p>
-                <p className="text-xs text-slate-400 mt-1">Supports PNG, JPG, WEBP up to 10MB</p>
+                <p className="text-xs text-slate-400 mt-1">JPG, PNG or WebP</p>
               </div>
             ) : (
               <div className="relative aspect-[4/3] w-full max-w-md mx-auto bg-slate-50 rounded-xl overflow-hidden border border-slate-100 flex items-center justify-center">
@@ -236,7 +241,7 @@ export default function NewArtworkPage() {
                   type="number"
                   min="0"
                   step="0.01"
-                  placeholder="Private, only shown inside dashboard"
+                  placeholder="0.00"
                   value={formData.price}
                   onChange={(e) => setFormData({ ...formData, price: e.target.value })}
                   className="bg-white border-slate-200 focus:border-slate-400"
@@ -252,6 +257,14 @@ export default function NewArtworkPage() {
                   maxLength={3}
                 />
               </div>
+            </div>
+
+            <div className="flex items-start justify-between gap-4 rounded-lg border border-slate-100 bg-slate-50/60 p-4">
+              <div>
+                <Label htmlFor="is_price_visible" className="text-slate-700 font-medium">Show price on website</Label>
+                <p className="mt-1 text-xs text-slate-500">When this is off, only you see the price.</p>
+              </div>
+              <Switch id="is_price_visible" checked={formData.is_price_visible} onCheckedChange={(checked) => setFormData({ ...formData, is_price_visible: checked })} />
             </div>
 
             {/* Medium & Year */}
@@ -332,7 +345,7 @@ export default function NewArtworkPage() {
                 value={formData.status}
                 onValueChange={(val) => setFormData({ ...formData, status: val })}
               >
-                <SelectTrigger className="bg-white border-slate-200 focus:border-slate-400">
+                <SelectTrigger id="status" className="bg-white border-slate-200 focus:border-slate-400">
                   <SelectValue placeholder="Select Status" />
                 </SelectTrigger>
                 <SelectContent>

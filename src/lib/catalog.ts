@@ -1,10 +1,12 @@
-import { Artwork, ArtistProfileRow } from '@/lib/types/database';
+import type { Artwork, ArtistProfileRow } from './types/database.ts';
 
 export const ARTWORK_STATUS_OPTIONS = [
   'Available',
+  'Reserved',
   'Sold',
   'Private',
   'On Loan',
+  'Archived',
 ] as const;
 
 export const RAW_STATUS_FILTER_OPTIONS = [
@@ -41,6 +43,12 @@ export const DEFAULT_CATALOG_SETTINGS: CatalogSettings = {
   sortOrder: 'custom',
 };
 
+/** How far a sale has come, as the database knows it. */
+export const SALE_STATUSES = [['lead', 'Not sold yet'], ['reserved', 'Reserved'], ['invoice_sent', 'Sold, invoice sent'], ['paid', 'Sold and paid'], ['delivered', 'Sold and delivered']] as const;
+export type SaleStatus = (typeof SALE_STATUSES)[number][0];
+/** A lead or a reservation is a hope, not a sale: neither belongs in the figures. */
+export const isSale = (sale: { status?: string | null }) => !['lead', 'reserved'].includes(sale.status ?? '');
+
 export function isArtworkStatus(value: string): value is ArtworkStatus {
   return ARTWORK_STATUS_OPTIONS.includes(value as ArtworkStatus);
 }
@@ -51,7 +59,7 @@ export function normalizeArtworkStatus(value: string | null | undefined): Artwor
 }
 
 export function isNotForSaleArtwork(artwork: Artwork) {
-  return ['Private', 'On Loan'].includes(normalizeArtworkStatus(artwork.status));
+  return ['Private', 'On Loan', 'Archived'].includes(normalizeArtworkStatus(artwork.status));
 }
 
 export function matchesStatusTab(artwork: Artwork, tab: StatusTabValue) {

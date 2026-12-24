@@ -1,5 +1,7 @@
 # Design system
 
+The phone app and its 3D helper have their own page: `THEME.md`.
+
 Two deliberately different moods sharing one codebase: a quiet, premium **gallery** for visitors and a bright, friendly **studio** for the artist. Tokens live in `tailwind.config.ts` and `src/app/globals.css`.
 
 ## Public gallery
@@ -28,6 +30,7 @@ Soft neutral base (`studio.base #F7F6FB`), white rounded cards (`.studio-card`, 
 | Section | Accent |
 |---|---|
 | Overview | lilac `#B9A2FF` |
+| Painting | pink `#F58CC8` |
 | Website | coral `#F36C65` |
 | Artwork Archive | blue `#5B8DEF` |
 | Email Studio | yellow `#F6CE61` |

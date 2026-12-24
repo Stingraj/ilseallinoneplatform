@@ -62,6 +62,21 @@ Supabase itself refuses to change the password or email, to add a second app, or
 
 API keys and connected apps are not affected: they have their own secrets.
 
+## The phone app
+
+Added after the review above and not part of it. The code of the app and of the new studio pages had a review of its own on 24 December 2026. Together with a second look at the corrections it found 20 faults, three of them about signing out (see below), and all are fixed.
+
+- **Access:** every route under `/api/app` first checks for the owner, including two-step sign-in, and works with the owner's own session, so the database rules apply as well. Changes must come from a page of this website.
+- **What is on the phone:** works, messages with email addresses and phone numbers, the to-do list and pictures, so that the app works without a signal. Anyone who can unlock the phone can open them; the app says so. Signing out, in the app or in the studio, deletes everything.
+- **Signing out** first stops whatever is still being fetched, so that nothing is written back afterwards, also in a second window. Until everything is gone the app says that it is signing out. Without a signal the session is removed from the phone at once. The server cannot be told then, so somebody who had copied the session before could go on using it. A new password under **Your account** ends it everywhere.
+- **Two people, one phone:** waiting changes carry the person who made them. If somebody else signs in, the server refuses them and the phone forgets them.
+- **Notifications:** the server only calls the push services of Apple, Google, Mozilla and Microsoft, never another address a browser gives it. The text of a notification is encrypted for that one phone, but it can appear on a locked screen.
+- **Painting diary:** the photos are in a private bucket. They have no public address; the app fetches them through a route that checks for the owner every time. Deleting a diary deletes its files.
+- **Helper notes and answers** are personal. Only an owner of the studio can read or write them, which includes every owner if there is more than one. Like the works, they are kept on the phone until somebody signs out, and what the helper says can be read by whoever looks at the screen.
+- **Calendar file:** the only route of the app that needs no sign-in. It turns the days and the time in its own address into a file, and reads nothing.
+- **Pictures** must be real JPEG files of at most 4 MB. The app removes the place where a photo was taken, because it draws the picture anew.
+- **A lost phone:** set a new password under **Your account**. All other devices are signed out and get nothing new. What is already on the phone stays there, so also erase the phone itself with Apple's or Google's own service.
+
 ## How secrets are kept
 
 Keys of connected services are encrypted (AES-256-GCM) with a key made from `MARKETING_SECRET`, in columns that no browser session can read. API keys, invitation links, OAuth codes and recovery codes are stored only as hashes. Links in emails are signed for one purpose each. IP addresses are stored only as keyed hashes.
