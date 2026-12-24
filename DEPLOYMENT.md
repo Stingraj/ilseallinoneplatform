@@ -6,7 +6,9 @@
 
 ## 1. Database 🔒
 
-In the Supabase project of the archive:
+**The short way:** open `supabase/setup/database-setup.sql`, put the owner's email address on the marked line, paste the whole file into the SQL editor of the archive's Supabase project and press **Run**. It does steps 1 and 2 below except the last file, all or nothing, and keeps a copy of every existing table in the schema `studio_backup`. That copy holds the rows, not the stored pictures or the access rules. Then go on with step 3.
+
+**One by one**, in the Supabase project of the archive:
 
 1. Make a backup: **Database → Backups**, or
 
