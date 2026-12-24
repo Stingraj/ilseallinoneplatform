@@ -6,6 +6,7 @@ import { dayName, localDay, moment, money } from '@/lib/app/format';
 import { change, pictureOf } from '@/lib/app/store';
 import { HIDDEN_STATUSES, type Reminder, type Snapshot } from '@/lib/app/types';
 import { cn } from '@/lib/utils';
+import { PaintingToday } from './painting';
 import { Btn, Cap, Field, Heading, Picture, Title } from './ui';
 
 export const isWaiting = (e: Snapshot['enquiries'][number]) => e.status === 'new' || e.status === 'follow_up';
@@ -77,6 +78,8 @@ export function Today({ studio, helper }: { studio: Snapshot; helper: ReactNode 
       </header>
 
       {helper}
+
+      <PaintingToday studio={studio} />
 
       {messages.length > 0 && (
         <section aria-labelledby="waiting">

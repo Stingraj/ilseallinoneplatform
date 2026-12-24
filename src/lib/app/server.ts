@@ -8,7 +8,8 @@ import { under } from '@/lib/marketing/public';
 import { isMissingSchema } from '@/lib/studio/data';
 import { sendFromStudio, studioMail } from './mail';
 import { appPushKeys } from './push-keys';
-import { STATUSES, type Answer, type Change, type Enquiry, type OverdueInvoice, type Reminder, type Show, type Snapshot, type Work } from './types';
+import { NO_TIMES } from './painting';
+import { STATUSES, type Answer, type Change, type Enquiry, type OverdueInvoice, type PaintingDesk, type Reminder, type Show, type Snapshot, type Work } from './types';
 
 const WORK = 'id, title, dimensions, medium, year, price, currency, status, location, series, image_url, slug, is_public, is_price_visible, created_at';
 const BUCKET = 'artwork-images';
@@ -33,6 +34,14 @@ const change = z.discriminatedUnion('type', [
   z.object({ type: z.literal('reminder'), id, title: z.string().trim().min(1, 'Write what to remember.').max(300), due_date: day.nullable(), related_type: z.enum(['contact', 'artwork']).nullable(), related_id: id.nullable() }),
   z.object({ type: z.literal('reminder-done'), id, done: z.boolean() }),
   z.object({ type: z.literal('reminder-remove'), id }),
+  z.object({ type: z.literal('painting'), id, title: z.string().trim().min(1, 'Give the painting a name.').max(300), started_on: day, days: z.number().int().min(1).max(365) }),
+  z.object({ type: z.literal('painting-finish'), id, date: day.nullable() }),
+  z.object({ type: z.literal('painting-remove'), id }),
+  z.object({ type: z.literal('painting-photo-remove'), id, photoId: id }),
+  z.object({ type: z.literal('painting-times'), id: z.literal('times'), on: z.boolean(), days: z.array(z.number().int().min(0).max(6)).max(7).transform((d) => [...new Set(d)].sort()), at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Choose a time.') }),
+  z.object({ type: z.literal('note'), id, text: z.string().trim().min(1, 'Write the note first.').max(300, 'Keep a note below 300 letters.') }),
+  z.object({ type: z.literal('note-answer'), id, text: z.string().trim().min(1, 'Write an answer first.').max(2000, 'This answer is too long.') }),
+  z.object({ type: z.literal('note-remove'), id }),
 ]);
 
 const no = (error: string, retry = false): Answer => ({ ok: false, error, retry });
@@ -62,6 +71,23 @@ export async function owner(request: Request): Promise<{ client: SupabaseClient;
 type Rows = Record<string, unknown>[];
 const one = <T,>(value: T | T[] | null): T | null => (Array.isArray(value) ? value[0] ?? null : value);
 
+type Lister = (query: PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>, file: string) => Promise<Rows>;
+export const PAINTING_FILE = '20261225000000_painting.sql';
+const direct: Lister = async (query) => read<Rows>(query);
+/** The diary, the times and the notes. Finished paintings stay to look back at. */
+export async function readPainting(client: SupabaseClient, list: Lister = direct): Promise<PaintingDesk> {
+  const [diary, times, notes] = await Promise.all([
+    list(client.from('painting_diary').select('id, title, started_on, days, finished_on, painting_photos(id, taken_on, created_at)').order('created_at', { ascending: false }).limit(60), PAINTING_FILE),
+    list(client.from('painting_times').select('is_on, days, at').limit(1), PAINTING_FILE),
+    list(client.from('helper_notes').select('id, text, answer').order('created_at').order('id').limit(500), PAINTING_FILE),
+  ]);
+  return {
+    paintings: diary.map(({ painting_photos, ...p }) => ({ ...p, photos: (painting_photos as { id: string; taken_on: string; created_at: string }[]).sort((a, b) => a.created_at.localeCompare(b.created_at)).map((x) => ({ id: x.id, taken_on: x.taken_on })) })) as unknown as PaintingDesk['paintings'],
+    times: times[0] ? { on: Boolean(times[0].is_on), days: times[0].days as number[], at: String(times[0].at).slice(0, 5) } : NO_TIMES,
+    notes: notes as unknown as PaintingDesk['notes'],
+  };
+}
+
 export async function readSnapshot(client: SupabaseClient, user: User): Promise<Snapshot> {
   let setup: string | null = null;
   /** A table that does not exist yet gives an empty list and the name of the file to run. Everything else is an error. */
@@ -69,7 +95,7 @@ export async function readSnapshot(client: SupabaseClient, user: User): Promise<
     const { data, error } = await query;
     if (!error) return data as Rows;
     if (!isMissingSchema(error)) throw new Error(error.message);
-    setup ??= file;
+    if (!setup || file < setup) setup = file; // the one that has to be run first
     return [];
   };
   const today = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10); // a day of room for time zones; the phone knows its own date
@@ -81,17 +107,18 @@ export async function readSnapshot(client: SupabaseClient, user: User): Promise<
     works.push(...page);
     if (page.length < 1000) break;
   }
-  const [enquiries, reminders, invoices, shows, mail] = await Promise.all([
+  const [enquiries, reminders, invoices, shows, mail, painting] = await Promise.all([
     list(client.from('enquiries').select('id, contact_id, artwork_id, name, email, message, status, created_at, contacts(phone)').neq('status', 'spam').order('created_at', { ascending: false }).limit(200), STUDIO),
     list(client.from('reminders').select('id, title, due_date, status, related_type, related_id').eq('status', 'pending').order('due_date', { nullsFirst: false }).limit(300), STUDIO),
     list(client.from('invoices').select('id, invoice_number, amount, currency, due_date, buyer, contacts(name)').in('status', ['unpaid', 'overdue']).lte('due_date', new Date().toISOString().slice(0, 10)).order('due_date').limit(50), STUDIO),
     list(client.from('exhibitions').select('id, title, venue, start_date, end_date').or(`end_date.gte.${today},and(end_date.is.null,start_date.gte.${today})`).order('start_date', { nullsFirst: false }).limit(5), STUDIO),
     studioMail(),
+    readPainting(client, list),
   ]);
   const replies = enquiries.length ? await list(client.from('contact_interactions').select('id, enquiry_id, summary, occurred_at').in('enquiry_id', enquiries.map((e) => e.id)).order('occurred_at').limit(1000), PHONE) : [];
   if (engineReady()) await list(service().from('app_devices').select('id').limit(1), PHONE);
   return {
-    user: { id: user.id, email: user.email ?? '' }, at: new Date().toISOString(), setup,
+    user: { id: user.id, email: user.email ?? '' }, at: new Date().toISOString(), setup, ...painting,
     works: works as unknown as Work[],
     enquiries: enquiries.map((e) => { const { contacts, ...rest } = e; return { ...rest, phone: one(contacts as { phone: string | null } | null)?.phone ?? null, replies: replies.filter((r) => r.enquiry_id === e.id).map((r) => ({ id: r.id, text: r.summary, at: r.occurred_at })) } as unknown as Enquiry; }),
     reminders: reminders.map(({ status, ...r }) => ({ ...r, done: status === 'completed' }) as unknown as Reminder),
@@ -158,8 +185,32 @@ async function apply(client: SupabaseClient, c: Change): Promise<Answer> {
     return { ok: true };
   }
   if (c.type === 'reminder-done') found(await read(client.from('reminders').update({ status: c.done ? 'completed' : 'pending', updated_at: now }).eq('id', c.id).select('id').maybeSingle()), 'reminder');
-  else await read(client.from('reminders').delete().eq('id', c.id));
+  else if (c.type === 'reminder-remove') await read(client.from('reminders').delete().eq('id', c.id));
+  else await paint(client, c, now);
   return { ok: true };
+}
+
+type PaintingChange = Extract<Change, { type: `painting${string}` | `note${string}` }>;
+const fresh = (error: { code?: string; message: string } | null) => { if (error && error.code !== DUPLICATE) throw error; };
+async function paint(client: SupabaseClient, c: PaintingChange, now: string): Promise<void> {
+  switch (c.type) {
+    case 'painting': return fresh((await client.from('painting_diary').insert({ id: c.id, title: c.title, started_on: c.started_on, days: c.days })).error);
+    case 'painting-finish': found(await read(client.from('painting_diary').update({ finished_on: c.date }).eq('id', c.id).select('id').maybeSingle()), 'painting'); return;
+    case 'painting-remove': {
+      const photos = await read<{ id: string }[]>(client.from('painting_photos').select('id').eq('diary_id', c.id));
+      await erase(client, photos.map((p) => dayPath(c.id, p.id)));
+      await read(client.from('painting_diary').delete().eq('id', c.id));
+      return;
+    }
+    case 'painting-photo-remove':
+      await erase(client, [dayPath(c.id, c.photoId)]);
+      await read(client.from('painting_photos').delete().eq('id', c.photoId).eq('diary_id', c.id));
+      return;
+    case 'painting-times': await read(client.from('painting_times').upsert({ id: 'times', is_on: c.on, days: c.days, at: c.at, updated_at: now })); return;
+    case 'note': return fresh((await client.from('helper_notes').insert({ id: c.id, text: c.text })).error);
+    case 'note-answer': found(await read(client.from('helper_notes').update({ answer: c.text, answered_at: now }).eq('id', c.id).select('id').maybeSingle()), 'question'); return;
+    case 'note-remove': await read(client.from('helper_notes').delete().eq('id', c.id)); return;
+  }
 }
 
 async function reply(client: SupabaseClient, c: Extract<Change, { type: 'reply' }>): Promise<Answer> {
@@ -194,6 +245,36 @@ async function reply(client: SupabaseClient, c: Extract<Change, { type: 'reply' 
 /* ── Pictures ───────────────────────────────────────────────────────────────────────────────────────── */
 
 const MAX_PICTURE = 4 * 1024 * 1024; // Vercel accepts requests up to 4.5 MB
+/** The diary's pictures are private: only the owner gets them, through /api/app/days. */
+export const DIARY = 'painting-diary';
+export const dayPath = (painting: string, photo: string) => `${painting}/${photo}.jpg`;
+async function erase(client: SupabaseClient, paths: string[]) {
+  for (let i = 0; i < paths.length; i += 100) { const { error } = await client.storage.from(DIARY).remove(paths.slice(i, i + 100)); if (error) throw error; }
+}
+/** Stores a JPEG once. A repeat finds it there. Returns what is wrong, or null. */
+async function store(client: SupabaseClient, bucket: string, path: string, picture: File): Promise<Answer | null> {
+  if (picture.size > MAX_PICTURE) return no('This photo is too large.');
+  const bytes = new Uint8Array(await picture.arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return no('This file is not a photo.');
+  const { error } = await client.storage.from(bucket).upload(path, bytes, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+  return error && !/exist|duplicate/i.test(error.message) ? no('The photo could not be stored. Try again in a moment.', true) : null;
+}
+
+/** A photo for one day of the diary. */
+export async function saveDay(client: SupabaseClient, form: FormData): Promise<Answer> {
+  const parsed = z.object({ id, photoId: id, taken_on: day }).safeParse({ id: form.get('id'), photoId: form.get('photoId'), taken_on: form.get('taken_on') });
+  const picture = form.get('picture');
+  if (!parsed.success || !(picture instanceof File)) return no('That does not look right.');
+  const { id: painting, photoId, taken_on } = parsed.data;
+  try {
+    found(await read(client.from('painting_diary').select('id').eq('id', painting).maybeSingle()), 'painting');
+    const problem = await store(client, DIARY, dayPath(painting, photoId), picture);
+    if (problem) return problem;
+    fresh((await client.from('painting_photos').insert({ id: photoId, diary_id: painting, taken_on })).error);
+    return { ok: true };
+  } catch (error) { return failed(error); }
+}
+
 const fileOf = (url: string | null) => /\/artwork-images\/([^?]+)/.exec(url ?? '')?.[1];
 
 /** A new work with its photo, or a new photo for a work that exists. photoId names the picture, so a repeat does not store it twice. */
@@ -209,12 +290,9 @@ export async function saveWork(client: SupabaseClient, form: FormData): Promise<
   try {
     let image_url: string | undefined;
     if (photoId && picture instanceof File) {
-      if (picture.size > MAX_PICTURE) return no('This photo is too large.');
-      const bytes = new Uint8Array(await picture.arrayBuffer());
-      if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return no('This file is not a photo.');
       const path = `artworks/${photoId}.jpg`;
-      const { error } = await client.storage.from(BUCKET).upload(path, bytes, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
-      if (error && !/exist|duplicate/i.test(error.message)) return no('The photo could not be stored. Try again in a moment.', true);
+      const problem = await store(client, BUCKET, path, picture);
+      if (problem) return problem;
       image_url = client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
     }
     if (values) {

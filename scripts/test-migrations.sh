@@ -21,7 +21,9 @@ apply
 "${PSQL[@]}" "${DB[@]}" -f supabase/tests/30_marketing_security_checks.sql
 "${PSQL[@]}" "${DB[@]}" -f supabase/tests/40_two_step_checks.sql
 "${PSQL[@]}" "${DB[@]}" -f supabase/tests/50_phone_app_checks.sql
+"${PSQL[@]}" "${DB[@]}" -f supabase/tests/60_painting_checks.sql
 echo "rollback"
+"${PSQL[@]}" "${DB[@]}" -f supabase/rollback/20261225000000_painting.down.sql
 "${PSQL[@]}" "${DB[@]}" -f supabase/rollback/20261224000000_phone_app.down.sql
 "${PSQL[@]}" "${DB[@]}" -f supabase/rollback/20261223000400_two_step_sign_in.down.sql
 "${PSQL[@]}" "${DB[@]}" -f supabase/rollback/20261223000300_private_artist_profile.down.sql
@@ -38,4 +40,5 @@ apply
 "${PSQL[@]}" "${DB[@]}" -f supabase/tests/30_marketing_security_checks.sql
 "${PSQL[@]}" "${DB[@]}" -f supabase/tests/40_two_step_checks.sql
 "${PSQL[@]}" "${DB[@]}" -f supabase/tests/50_phone_app_checks.sql
+"${PSQL[@]}" "${DB[@]}" -f supabase/tests/60_painting_checks.sql
 echo "ALL MIGRATION TESTS PASSED"

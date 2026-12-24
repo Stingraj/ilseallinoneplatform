@@ -4,13 +4,13 @@ import { test } from 'node:test';
 import { CHARACTERS, modelOf, portraitOf, WHO } from '../../src/lib/app/characters.ts';
 import { greeting, lines, praise, QUESTIONS } from '../../src/lib/app/helper.ts';
 import { withJobs, type Job } from '../../src/lib/app/jobs.ts';
-import type { Enquiry, Snapshot, Work } from '../../src/lib/app/types.ts';
+import type { Enquiry, Painting, Snapshot, Work } from '../../src/lib/app/types.ts';
 
 const noon = new Date(2026, 11, 24, 12);
 const at = (days: number) => new Date(2026, 11, 24 + days, 9).toISOString();
 const work = (id: string, values: Partial<Work> = {}): Work => ({ id, slug: id, series: null, image_url: `https://x.example/${id}.jpg`, created_at: at(-3), title: id, dimensions: '10 x 12 in', medium: 'Oil', year: 2026, price: 100, currency: 'USD', status: 'Available', location: null, is_public: true, is_price_visible: false, ...values });
 const enquiry = (id: string, name: string, days: number, values: Partial<Enquiry> = {}): Enquiry => ({ id, contact_id: null, artwork_id: null, name, email: 'x@example.com', phone: null, message: 'Hello', status: 'new', created_at: at(days), replies: [], ...values });
-const studio = (values: Partial<Snapshot> = {}): Snapshot => ({ user: { id: 'u', email: 'x@example.com' }, at: at(0), works: [work('Surface')], enquiries: [], reminders: [], invoices: [], shows: [], mail: { ready: false, from: null }, push: null, setup: null, ...values });
+const studio = (values: Partial<Snapshot> = {}): Snapshot => ({ user: { id: 'u', email: 'x@example.com' }, at: at(0), works: [work('Surface')], enquiries: [], reminders: [], invoices: [], shows: [], mail: { ready: false, from: null }, push: null, setup: null, paintings: [], times: { on: false, days: [], at: '10:00' }, notes: [], ...values });
 const said = (s: Snapshot, now = noon, w?: { offline: boolean; unsent: number }) => lines(s, now, w).map((l) => l.text);
 
 test('the helper speaks only of what is there, the most pressing first', () => {
@@ -42,6 +42,21 @@ test('it also has something to say when nothing is waiting', () => {
   assert.equal(greeting(new Date(2026, 1, 1, 23)), '');
 });
 
+test('painting comes before paperwork', () => {
+  const easel = (values: Partial<Painting> = {}): Painting => ({ id: 'p', title: 'Harbour', started_on: '2026-12-22', days: 30, finished_on: null, photos: [], ...values });
+  const letter = [enquiry('e1', 'Tom Okafor', 0)];
+  const times = { on: true, days: [4], at: '10:30' }; // 24 December 2026 is a Thursday
+  assert.deepEqual(said(studio({ paintings: [easel()], times, enquiries: letter })), ['It is your painting time. Harbour is waiting for you.', 'Tom wrote to you. Shall we answer?']);
+  assert.equal(lines(studio({ paintings: [easel()], times }), noon)[0].go?.href, '#painting/p');
+  assert.match(said(studio({ times }))[0], /What shall it be today\?$/);
+  const evening = new Date(2026, 11, 24, 16);
+  assert.deepEqual(said(studio({ paintings: [easel()] }), evening), ['Harbour has no photo from today yet. Shall we take one?']);
+  assert.ok(!said(studio({ paintings: [easel()] })).some((l) => l.includes('no photo from today')), 'not at noon already');
+  assert.ok(!said(studio({ paintings: [easel({ photos: [{ id: 'x', taken_on: '2026-12-24' }] })] }), evening).some((l) => l.includes('no photo')));
+  assert.ok(said(studio({ paintings: [easel({ started_on: '2026-11-25', photos: [{ id: 'x', taken_on: '2026-11-25' }, { id: 'y', taken_on: '2026-12-24' }] })] })).includes('30 days of Harbour! Shall we watch how it grew?'));
+  assert.ok(!said(studio({ paintings: [easel({ finished_on: '2026-12-23' })] }), evening).some((l) => l.includes('Harbour')), 'a finished painting is left in peace');
+});
+
 test('what is missing is named, never what is private or sold on purpose', () => {
   const found = said(studio({ works: [work('Swift', { dimensions: null, year: null }), work('Shovel', { is_public: false, status: 'Sold' }), work('Solo', { image_url: null, status: 'Private' })] }));
   assert.deepEqual(found, ['Swift is on your website without its size and year. Do you know them?']);
@@ -59,6 +74,11 @@ test('it is glad about real things, and quiet about the rest', () => {
   assert.equal(after({ type: 'reminder-done', id: 'r1', done: false }), null);
   assert.equal(after({ type: 'enquiry', id: 'e1', status: 'spam' }), null);
   assert.equal(after({ type: 'work', id: 'Surface', fields: { price: 5 } }), null);
+  s.paintings = [{ id: 'p', title: 'Harbour', started_on: '2026-12-24', days: 30, finished_on: null, photos: [] }];
+  const day = (taken_on: string) => praise({ key: '1', at: at(0), kind: 'day', id: 'p', photoId: 'x', taken_on, photo: new ArrayBuffer(1) }, s, noon);
+  assert.deepEqual([day('2026-12-24'), day('2026-12-28'), day('2027-01-22')], [{ text: 'The first day of Harbour. How exciting!', big: true }, { text: 'Day 5 of Harbour. It is growing.', big: false }, { text: 'Day 30 of Harbour. You really did it!', big: true }]);
+  assert.match(after({ type: 'painting-finish', id: 'p', date: '2026-12-24' })!.text, /^Harbour is finished!/);
+  assert.equal(after({ type: 'painting-finish', id: 'p', date: null }), null);
 });
 
 test('every character can do what the stage asks of it', () => {

@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { celebrate } from '@/components/studio/studio-helper';
 import { dayName, localDay } from '@/lib/app/format';
+import { praise } from '@/lib/app/helper';
 import type { Change, Reminder } from '@/lib/app/types';
 import { sendChange } from './enquiries/reply-box';
 
@@ -20,6 +22,7 @@ export function TodoList({ tasks: first }: { tasks: Reminder[] }) {
     setTasks(next);
     const result = await sendChange(change);
     if (!result.ok) { setTasks(before); toast.error(result.error ?? 'That was not saved.'); }
+    else celebrate(praise({ kind: 'change', change, key: '', at: new Date().toISOString() }, { works: [], enquiries: [], paintings: [], reminders: next }));
   }
   function add(event: React.FormEvent) {
     event.preventDefault();

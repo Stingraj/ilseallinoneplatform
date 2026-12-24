@@ -10,10 +10,10 @@ import { emptyDraft, readDraft, WorkForm, type Draft } from './work-fields';
 
 type Habits = Pick<Draft, 'medium' | 'location' | 'currency'>;
 
-export function Add({ studio }: { studio: Snapshot }) {
+export function Add({ studio, from }: { studio: Snapshot; /** A finished painting of the diary. */ from: string }) {
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [without, setWithout] = useState(false);
-  const [draft, setDraft] = useState(emptyDraft);
+  const [draft, setDraft] = useState(() => ({ ...emptyDraft(), title: studio.paintings.find((p) => p.id === from)?.title ?? '' }));
   const [problems, setProblems] = useState<Partial<Record<keyof Draft, string>>>({});
   const [failed, setFailed] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

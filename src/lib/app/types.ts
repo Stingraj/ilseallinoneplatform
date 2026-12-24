@@ -17,8 +17,17 @@ export interface Reminder { id: string; title: string; due_date: string | null; 
 export interface OverdueInvoice { id: string; number: string; who: string | null; amount: number; currency: string; due_date: string }
 export interface Show { id: string; title: string; venue: string | null; start_date: string | null; end_date: string | null }
 
+export interface PaintingPhoto { id: string; taken_on: string }
+/** A painting on the easel: one photo a day. */
+export interface Painting { id: string; title: string; started_on: string; days: number; finished_on: string | null; photos: PaintingPhoto[] }
+/** When to be reminded of painting. days: 0 is Sunday. at: "10:00" on the phone's own clock. */
+export interface PaintingTimes { on: boolean; days: number[]; at: string }
+/** Something the helper passes on after a finished task. A question can be answered once. */
+export interface HelperNote { id: string; text: string; answer: string | null }
+export interface PaintingDesk { paintings: Painting[]; times: PaintingTimes; notes: HelperNote[] }
+
 /** Everything the app keeps on the phone, so that it also works without a signal. */
-export interface Snapshot {
+export interface Snapshot extends PaintingDesk {
   user: { id: string; email: string };
   at: string;
   works: Work[]; enquiries: Enquiry[]; reminders: Reminder[]; invoices: OverdueInvoice[]; shows: Show[];
@@ -37,7 +46,15 @@ export type Change =
   | { type: 'reply'; id: string; replyId: string; text: string; /** false: written in the phone's own mail app, only noted here. */ send: boolean }
   | { type: 'reminder'; id: string; title: string; due_date: string | null; related_type: 'contact' | 'artwork' | null; related_id: string | null }
   | { type: 'reminder-done'; id: string; done: boolean }
-  | { type: 'reminder-remove'; id: string };
+  | { type: 'reminder-remove'; id: string }
+  | { type: 'painting'; id: string; title: string; started_on: string; days: number }
+  | { type: 'painting-finish'; id: string; date: string | null }
+  | { type: 'painting-remove'; id: string }
+  | { type: 'painting-photo-remove'; id: string; photoId: string }
+  | { type: 'painting-times'; id: 'times'; on: boolean; days: number[]; at: string }
+  | { type: 'note'; id: string; text: string }
+  | { type: 'note-answer'; id: string; text: string }
+  | { type: 'note-remove'; id: string };
 
 /** retry: the same request may work later, for example when the connection is back. */
 export interface Answer { ok: boolean; error?: string; retry?: boolean; work?: Work }

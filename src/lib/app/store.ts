@@ -1,7 +1,8 @@
 import { applyJob, nextJob, subject, withJobs, WAITING, type Job, type NewJob } from './jobs';
 import { preparedPhotograph } from '@/lib/website/prepared-photographs';
 import { modelOf, portraitOf, WHO, type Who } from './characters';
-import type { Answer, Snapshot, Work } from './types';
+import { NO_TIMES } from './painting';
+import type { Answer, Painting, Snapshot, Work } from './types';
 
 /**
  * The app's memory. It lives in the phone's own database, so everything can be read and changed without a signal. Changes
@@ -23,11 +24,11 @@ export interface State {
   problem: string | null;
   helper: Helper;
 }
-/** The character that helps, as chosen on this phone. met: it has introduced itself. */
-export interface Helper { who: Who; names: Partial<Record<Who, string>>; on: boolean; met: boolean }
+/** The character that helps, as chosen on this phone. met: it has introduced itself. heard: the notes it has already passed on. */
+export interface Helper { who: Who; names: Partial<Record<Who, string>>; on: boolean; met: boolean; heard: string[] }
 
 const NAME = 'ilse-studio';
-const initial: State = { ready: false, saved: null, jobs: [], view: null, session: 'ok', busy: false, offline: false, problem: null, helper: { who: 'dolphin', names: {}, on: true, met: false } };
+const initial: State = { ready: false, saved: null, jobs: [], view: null, session: 'ok', busy: false, offline: false, problem: null, helper: { who: 'dolphin', names: {}, on: true, met: false, heard: [] } };
 let state = initial;
 const listeners = new Set<() => void>();
 export const getState = () => state;
@@ -90,6 +91,17 @@ export function pictureOf(work: Pick<Work, 'image_url'>, small = false): string 
   return url.startsWith('https://') ? `/_next/image?url=${encodeURIComponent(url)}&w=${small ? 384 : 1080}&q=75` : url;
 }
 
+/** A photo of the diary: from this phone while it still has it, else from the studio, which asks who is there. */
+export function dayPhoto(painting: Painting['id'], photo: string): string {
+  if (!previews.has(photo)) {
+    const job = state.jobs.find((j) => j.kind === 'day' && j.photoId === photo);
+    if (job?.kind !== 'day') return dayUrl(painting, photo);
+    previews.set(photo, URL.createObjectURL(new Blob([job.photo], { type: 'image/jpeg' })));
+  }
+  return previews.get(photo)!;
+}
+export const dayUrl = (painting: string, photo: string) => `/api/app/days/${painting}/${photo}`;
+
 /* ── Changing things ────────────────────────────────────────────────────────────────────────────────── */
 
 let count = 0;
@@ -118,7 +130,7 @@ async function drop(key: string) {
 }
 /** Gives up on a change that was refused, and on what was built on top of it. */
 export async function discard(job: Job) {
-  const lost = job.kind === 'work' && job.fields ? state.jobs.filter((j) => subject(j) === subject(job)) : [job];
+  const lost = (job.kind === 'work' && job.fields) || (job.kind === 'change' && job.change.type === 'painting') ? state.jobs.filter((j) => subject(j) === subject(job)) : [job];
   for (const j of lost) await drop(j.key);
   void sync();
 }
@@ -162,6 +174,10 @@ function send(job: Job): Promise<{ status: number; data: Answer }> {
   if (job.kind === 'change') return call('/api/app/change', json(job.change));
   const form = new FormData();
   form.set('id', job.id);
+  if (job.kind === 'day') {
+    form.set('photoId', job.photoId); form.set('taken_on', job.taken_on); form.set('picture', new File([job.photo], 'photo.jpg', { type: 'image/jpeg' }));
+    return call('/api/app/days', { method: 'POST', body: form });
+  }
   if (job.fields) form.set('fields', JSON.stringify(job.fields));
   if (job.photoId && job.photo) { form.set('photoId', job.photoId); form.set('picture', new File([job.photo], 'photo.jpg', { type: 'image/jpeg' })); }
   return call('/api/app/works', { method: 'POST', body: form });
@@ -214,7 +230,7 @@ export function sync(): Promise<void> {
 
 /** Asks the service worker to keep the app and the pictures of all works on the phone. */
 function keep(snapshot: Snapshot) {
-  const pictures = [...new Set(snapshot.works.flatMap((w) => [pictureOf(w, true), pictureOf(w)]))].filter((url) => url && !url.startsWith('blob:'));
+  const pictures = [...new Set(snapshot.works.flatMap((w) => [pictureOf(w, true), pictureOf(w)])), ...snapshot.paintings.flatMap((p) => p.photos.map((x) => dayUrl(p.id, x.id)))].filter((url) => url && !url.startsWith('blob:'));
   const files = performance.getEntriesByType('resource').map((r) => r.name).filter((name) => name.startsWith(`${location.origin}/_next/static/`));
   if (state.helper.on) files.push(...[modelOf(state.helper.who), ...WHO.map(portraitOf)].map((path) => location.origin + path));
   navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ type: 'keep', files, pictures })).catch(() => undefined);
@@ -223,8 +239,11 @@ function keep(snapshot: Snapshot) {
 /** After something was loaded that the app did not start with, such as the 3D character. */
 export const keepNow = () => { if (state.saved && !state.offline) keep(state.saved); };
 
+/** For a copy that an older version of the app has kept. */
+const NOTHING_PAINTED = { paintings: [], times: NO_TIMES, notes: [] };
+
 export async function start(): Promise<() => void> {
-  try { set({ saved: (await recall<Snapshot>('snapshot')) ?? null, jobs: await readJobs(), helper: { ...initial.helper, ...(await recall<Helper>('helper')) }, ready: true }); } catch { set({ ready: true, problem: 'This browser does not let the app keep anything, for example in a private window. It works only with a signal.' }); }
+  try { const saved = await recall<Snapshot>('snapshot'); set({ saved: saved ? { ...NOTHING_PAINTED, ...saved } : null, jobs: await readJobs(), helper: { ...initial.helper, ...(await recall<Helper>('helper')) }, ready: true }); } catch { set({ ready: true, problem: 'This browser does not let the app keep anything, for example in a private window. It works only with a signal.' }); }
   const again = () => { if (document.visibilityState === 'visible') void sync(); };
   window.addEventListener('online', again);
   document.addEventListener('visibilitychange', again);

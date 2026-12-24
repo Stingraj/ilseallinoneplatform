@@ -4,7 +4,7 @@ import { createECDH, randomBytes, randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
 import { createServerClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { remindOwners, tellAboutEnquiry } from '../../src/lib/app/notify.ts';
+import { callPainters, remindOwners, tellAboutEnquiry } from '../../src/lib/app/notify.ts';
 import type { Answer, Change, Snapshot } from '../../src/lib/app/types.ts';
 import { add, APP, connect, customer, db, get, mailTo, ok, RUN } from './stack.mts';
 
@@ -25,6 +25,8 @@ async function phone(email: string) {
   const call = async (path: string, method: string, body?: BodyInit, more: Record<string, string> = {}) => { const r = await fetch(`${APP}/api/app/${path}`, { method, body, headers: { ...headers(), ...more }, redirect: 'manual' }); return { status: r.status, body: (await r.json()) as Answer }; };
   return {
     id: data.user!.id, call,
+    picture: (path: string, more: Record<string, string> = {}) => fetch(`${APP}/api/app/days/${path}`, { headers: { ...headers(), ...more }, redirect: 'manual' }),
+    day: (id: string, photoId: string, taken_on: string, picture: Buffer = JPEG) => { const form = new FormData(); form.set('id', id); form.set('photoId', photoId); form.set('taken_on', taken_on); form.set('picture', new File([new Uint8Array(picture)], 'p.jpg')); return call('days', 'POST', form); },
     data: async () => (await call('data', 'GET')).body as unknown as Snapshot,
     change: (change: Change, more?: Record<string, string>) => call('change', 'POST', JSON.stringify(change), more),
     save: (id: string, photoId: string | null, fields: object | null, picture: Buffer = JPEG) => { const form = new FormData(); form.set('id', id); if (photoId) { form.set('photoId', photoId); form.set('picture', new File([new Uint8Array(picture)], 'p.jpg')); } if (fields) form.set('fields', JSON.stringify(fields)); return call('works', 'POST', form); },
@@ -60,7 +62,7 @@ async function withMail(run: () => Promise<void>) {
 }
 
 test('only the owner of the studio gets in, and only from the website itself', async () => {
-  for (const [path, method] of [['data', 'GET'], ['change', 'POST'], ['works', 'POST'], ['device', 'POST'], ['device', 'DELETE']] as const) {
+  for (const [path, method] of [['data', 'GET'], ['change', 'POST'], ['works', 'POST'], ['days', 'POST'], [`days/${randomUUID()}/${randomUUID()}`, 'GET'], ['device', 'POST'], ['device', 'DELETE']] as const) {
     assert.equal((await fetch(`${APP}/api/app/${path}`, { method, headers: { 'sec-fetch-site': 'same-origin' }, body: method === 'GET' ? undefined : '{}' })).status, 401, `${method} ${path} without signing in`);
   }
   const other = await phone((await customer('visitor')).email);
@@ -183,4 +185,94 @@ test('a new message reaches the owner’s phone and mailbox, and the morning not
   await sign(device);
   assert.equal((await sign({ endpoint: device.endpoint }, 'DELETE')).status, 200);
   assert.equal((await ok<unknown[]>(db.from('app_devices').select('id').eq('endpoint', device.endpoint))).length, 0);
+});
+
+test('a painting diary: private photos, each day once, and everything goes when it is deleted', async () => {
+  const [id, first, second] = [randomUUID(), randomUUID(), randomUUID()];
+  const start = { type: 'painting', id, title: `Harbour ${RUN}`, started_on: '2026-12-24', days: 30 } as const;
+  assert.equal((await ilse.day(id, first, '2026-12-24')).status, 422, 'a photo of a painting that does not exist');
+  for (let i = 0; i < 2; i++) assert.equal((await ilse.change(start)).status, 200);
+  for (let i = 0; i < 2; i++) assert.equal((await ilse.day(id, first, '2026-12-24')).status, 200);
+  assert.equal((await ilse.day(id, second, '2026-12-25')).status, 200);
+  assert.equal((await ilse.day(id, randomUUID(), '2026-12-25', Buffer.from('<svg onload=alert(1)>'))).status, 422, 'not a photo');
+  assert.equal((await ilse.day(id, randomUUID(), '2026-13-45')).status, 422, 'not a day');
+  const mine = async () => (await ilse.data()).paintings.find((p) => p.id === id);
+  assert.deepEqual(await mine(), { id, title: start.title, started_on: '2026-12-24', days: 30, finished_on: null, photos: [{ id: first, taken_on: '2026-12-24' }, { id: second, taken_on: '2026-12-25' }] });
+
+  const seen = await ilse.picture(`${id}/${first}`);
+  assert.equal(seen.status, 200);
+  assert.equal(seen.headers.get('content-type'), 'image/jpeg');
+  assert.match(seen.headers.get('cache-control')!, /private/);
+  assert.deepEqual(Buffer.from(await seen.arrayBuffer()), JPEG);
+  assert.equal((await ilse.picture(`${id}/${first}`, { 'if-none-match': seen.headers.get('etag')! })).status, 304);
+  assert.equal((await ilse.picture(`${id}/${randomUUID()}`)).status, 404);
+  assert.equal((await ilse.picture(`${id}/..%2f..%2fartwork-images`)).status, 404);
+  const other = await phone((await customer('painter')).email);
+  assert.equal((await other.picture(`${id}/${first}`)).status, 403);
+  assert.equal((await other.day(id, randomUUID(), '2026-12-25')).status, 403);
+  assert.notEqual((await fetch(`${GATE}/storage/v1/object/public/painting-diary/${id}/${first}.jpg`)).status, 200, 'not a public address');
+
+  assert.equal((await ilse.change({ type: 'painting-photo-remove', id, photoId: second })).status, 200);
+  assert.equal((await ilse.picture(`${id}/${second}`)).status, 404);
+  assert.equal((await ilse.change({ type: 'painting-finish', id, date: '2026-12-26' })).status, 200);
+  assert.equal((await mine())!.finished_on, '2026-12-26');
+  for (let i = 0; i < 2; i++) assert.equal((await ilse.change({ type: 'painting-remove', id })).status, 200);
+  assert.equal(await mine(), undefined);
+  assert.equal((await ilse.picture(`${id}/${first}`)).status, 404, 'the picture is gone too');
+  assert.equal((await ilse.change({ type: 'painting-finish', id, date: null })).status, 422, 'a painting that is not there any more');
+});
+
+test('notes for the helper are written, answered and removed, by the owner only', async () => {
+  const id = randomUUID();
+  for (let i = 0; i < 2; i++) assert.equal((await ilse.change({ type: 'note', id, text: ` How was it, ${RUN}? ` })).status, 200);
+  const mine = async () => (await ilse.data()).notes.filter((n) => n.text.includes(RUN));
+  assert.deepEqual(await mine(), [{ id, text: `How was it, ${RUN}?`, answer: null }]);
+  assert.equal((await ilse.change({ type: 'note', id: randomUUID(), text: 'x'.repeat(301) })).status, 422);
+  assert.equal((await ilse.change({ type: 'note-answer', id, text: ' ' })).status, 422);
+  assert.equal((await ilse.change({ type: 'note-answer', id, text: 'Good' })).status, 200);
+  assert.equal((await mine())[0].answer, 'Good');
+  const other = await phone((await customer('reader')).email);
+  assert.equal((await other.change({ type: 'note-remove', id })).status, 403);
+  assert.equal((await ilse.change({ type: 'note-remove', id })).status, 200);
+  assert.deepEqual(await mine(), []);
+});
+
+test('the painting reminder comes at the time on the phone’s own clock, once', async () => {
+  const before = (await ilse.data()).times;
+  const key = createECDH('prime256v1');
+  const device = { endpoint: `https://fcm.googleapis.com/fcm/send/paint-${RUN}`, keys: { p256dh: key.generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') }, timezone: 'America/New_York' };
+  const pushes = async () => ((await (await fetch(`${GATE}/__sink`)).json()) as { path: string }[]).filter((c) => c.path === `/sink/fcm.googleapis.com/fcm/send/paint-${RUN}`).length;
+  assert.equal((await ilse.call('device', 'POST', JSON.stringify(device))).status, 200);
+  try {
+    assert.equal((await ilse.change({ type: 'painting-times', id: 'times', on: true, days: [3, 9], at: '10:00' })).status, 422, 'a ninth day');
+    assert.equal((await ilse.change({ type: 'painting-times', id: 'times', on: true, days: [3], at: '25:00' })).status, 422);
+    assert.equal((await ilse.change({ type: 'painting-times', id: 'times', on: true, days: [4, 3, 3], at: '10:00' })).status, 200);
+    assert.deepEqual((await ilse.data()).times, { on: true, days: [3, 4], at: '10:00' });
+    const at = (time: string) => callPainters(new Date(time)); // 1 May 2030 is a Wednesday; ten in New York is 14:00 UTC
+    await at('2030-05-01T13:59:00Z');
+    assert.equal(await pushes(), 0, 'a minute too early');
+    await Promise.all([at('2030-05-01T14:10:00Z'), at('2030-05-01T14:10:00Z')]);
+    await at('2030-05-01T14:25:00Z');
+    assert.equal(await pushes(), 1, 'once, although three runs looked');
+    await at('2030-05-02T17:00:00Z');
+    assert.equal(await pushes(), 1, 'three hours later nobody wants to hear it');
+    await at('2030-05-02T14:05:00Z');
+    assert.equal(await pushes(), 2, 'Thursday');
+    await at('2030-05-03T14:05:00Z');
+    assert.equal(await pushes(), 2, 'Friday is free');
+    assert.equal((await ilse.change({ type: 'painting-times', id: 'times', on: false, days: [3, 4], at: '10:00' })).status, 200);
+    await at('2030-05-08T14:05:00Z');
+    assert.equal(await pushes(), 2, 'switched off');
+  } finally {
+    await ilse.call('device', 'DELETE', JSON.stringify({ endpoint: device.endpoint }));
+    await ilse.change({ type: 'painting-times', id: 'times', ...before });
+  }
+});
+
+test('the calendar file opens on any phone and takes nothing but days and a time', async () => {
+  const file = await fetch(`${APP}/api/app/calendar?days=14&first=20261228T100000`);
+  assert.equal(file.status, 200);
+  assert.match(file.headers.get('content-type')!, /^text\/calendar/);
+  assert.match(await file.text(), /RRULE:FREQ=WEEKLY;BYDAY=MO,TH\r\n/);
+  for (const bad of ['', '?days=8&first=20261228T100000', '?days=1&first=20261228T100000%0D%0AATTENDEE:x', '?days=1']) assert.equal((await fetch(`${APP}/api/app/calendar${bad}`)).status, 400, bad);
 });

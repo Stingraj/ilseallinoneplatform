@@ -150,7 +150,7 @@ The marketing platform inside the studio (`/studio/marketing`), measured against
 
 ## K. The artist's phone app
 
-Installed from the website at `/app`. Tested as an emulated iPhone, not on a real phone yet.
+Installed from the website at `/app`. Tested as an emulated iPhone, the painting part also as an emulated Android phone. Not on a real phone yet.
 
 | Feature | Status |
 |---|---|
@@ -162,7 +162,13 @@ Installed from the website at `/app`. Tested as an emulated iPhone, not on a rea
 | Notifications: new messages, and the day's list in the morning | Awaiting configuration |
 | To-do list, shared with the studio | Tested |
 | A 3D helper that moves in real time: dolphin, baby or butterfly, each with its own name | Tested |
-| The helper says what is waiting, answers eight how-to questions, and is glad about a sale or a finished task | Tested |
+| The helper says what is waiting, answers ten how-to questions, and is glad about a sale or a finished task | Tested |
+| Painting diary: one photo a day for 30 days, looking back at any day, playing all photos one after the other, handing a finished painting over to the works | Tested, in the app and in the studio |
+| Painting time: chosen days and a time | Tested |
+| Painting reminder as a notification | Awaiting configuration |
+| Painting time in the phone's own calendar, with an alarm | The file and the link are tested. Not opened on a real phone |
+| Personal notes that the helper says after a finished task, and questions that can be answered | Tested, in the app and in the studio |
+| The helper in the studio on a computer | Tested |
 
 ## Mailchimp features that are not here
 

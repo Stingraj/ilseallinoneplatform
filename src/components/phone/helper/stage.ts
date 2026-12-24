@@ -1,6 +1,6 @@
 import {
   CanvasTexture, Color, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
-  MeshStandardMaterial, NeutralToneMapping, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, SphereGeometry, Vector3, WebGLRenderer, type BufferGeometry, type Object3D,
+  MeshStandardMaterial, NeutralToneMapping, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, SphereGeometry, Vector3, WebGLRenderer, type BufferGeometry, type Object3D, ExtrudeGeometry, Shape
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -29,6 +29,12 @@ class Rig {
   shape(name: string, amount: number) { const mesh = this.parts.get(name)?.o as Mesh | undefined; if (mesh?.morphTargetInfluences) mesh.morphTargetInfluences[0] = amount; }
 }
 
+function heart(): BufferGeometry {
+  const s = new Shape();
+  s.moveTo(0, -1); s.bezierCurveTo(-0.5, -0.55, -1.15, -0.1, -1.15, 0.42); s.bezierCurveTo(-1.15, 1.05, -0.3, 1.2, 0, 0.55); s.bezierCurveTo(0.3, 1.2, 1.15, 1.05, 1.15, 0.42); s.bezierCurveTo(1.15, -0.1, 0.5, -0.55, 0, -1);
+  return new ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.16, bevelSize: 0.12, bevelSegments: 3, curveSegments: 10 }).center();
+}
+
 const BITS = 40;
 class Stage {
   private renderer: WebGLRenderer;
@@ -38,7 +44,7 @@ class Stage {
   private shadow: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private bits: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
   private flying: { p: Vector3; v: Vector3; spin: Vector3; age: number; life: number; size: number }[] = [];
-  private shapes = { cap: new CylinderGeometry(1, 0.86, 0.42, 14), drop: new SphereGeometry(1, 12, 8), spark: new OctahedronGeometry(1) };
+  private shapes = { cap: new CylinderGeometry(1, 0.86, 0.42, 14), drop: new SphereGeometry(1, 12, 8), spark: new OctahedronGeometry(1), heart: heart() };
   private rig: Rig | null = null;
   private wanted: Who | null = null;
   who: Who | null = null;
@@ -53,7 +59,7 @@ class Stage {
   private waited = 0;
   private quiet = 0;
   private act: { name: Act; at: number; long: number } | null = null;
-  private queue: Act[] = [];
+  private queue: (Act | 'love')[] = [];
   private mood: Mood = 'calm';
   private talking = false;
   private mouth = 0;
@@ -142,17 +148,19 @@ class Stage {
   private loading: Promise<void> = Promise.resolve();
 
   /** Does something once. Two in a row are done one after the other. */
-  play(name: Act) {
+  play(name: Act | 'love') {
     this.quiet = 0;
     if (this.still.matches) { this.joy = 1; this.wake(); return; }
     if (this.act && this.time - this.act.at < this.act.long * 0.6) { this.queue = [name]; return; }
     this.begin(name);
   }
-  private begin(name: Act) {
+  private begin(name: Act | 'love') {
     if (!this.who) { this.queue = [name]; return; }
-    const move = MOVES[this.who].acts[name];
-    this.act = { name, at: this.time, long: move.long };
-    if (name === 'cheer') this.burst('cap', ['#D6009A', '#F2B705', '#2E9F57', '#1F8FE0', '#F2662B'], 26);
+    const act = name === 'love' ? 'cheer' : name; // the same jump, with hearts
+    const move = MOVES[this.who].acts[act];
+    this.act = { name: act, at: this.time, long: move.long };
+    if (name === 'love') this.burst('heart', ['#D6009A', '#FF5C8A', '#E4002B', '#FF9EBB'], 20);
+    else if (name === 'cheer') this.burst('cap', ['#D6009A', '#F2B705', '#2E9F57', '#1F8FE0', '#F2662B'], 26);
     else if (move.bits) this.burst(...move.bits);
     this.wake();
   }
@@ -285,7 +293,7 @@ class Stage {
       const a = (i / count) * Math.PI * 2 + Math.random();
       this.bits.setColorAt(i, new Color(colours[i % colours.length]));
       const out = 0.5 + Math.random() * 0.8;
-      return { p: new Vector3(Math.cos(a) * 0.35, shape === 'cap' ? 0.1 : -0.5, Math.sin(a) * 0.3 - 0.15), v: new Vector3(Math.cos(a) * out, 1.9 + Math.random() * 1.5, Math.sin(a) * out * 0.6), spin: new Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9), age: -Math.random() * 0.25, life: 1.3 + Math.random() * 0.5, size: shape === 'cap' ? 0.052 + Math.random() * 0.022 : 0.022 + Math.random() * 0.03 };
+      return { p: new Vector3(Math.cos(a) * 0.35, shape === 'cap' || shape === 'heart' ? 0.1 : -0.5, Math.sin(a) * 0.3 - 0.15), v: new Vector3(Math.cos(a) * out, 1.9 + Math.random() * 1.5, Math.sin(a) * out * 0.6), spin: shape === 'heart' ? new Vector3(0, 1 + Math.random() * 2.5, 0) : new Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9), age: -Math.random() * 0.25, life: 1.3 + Math.random() * 0.5, size: shape === 'heart' ? 0.06 + Math.random() * 0.05 : shape === 'cap' ? 0.052 + Math.random() * 0.022 : 0.022 + Math.random() * 0.03 };
     });
     if (this.bits.instanceColor) this.bits.instanceColor.needsUpdate = true;
   }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { subject } from '@/lib/app/jobs';
+import { subject, type Job } from '@/lib/app/jobs';
 import { pushState } from '@/lib/app/push-client';
 import { forget, getServerState, getState, start, subscribe, sync, type State } from '@/lib/app/store';
 import { createClient } from '@/lib/supabase/client';
@@ -12,12 +12,21 @@ import { HelperScreen } from './helper/helper-screen';
 import { nameOf, TodayHelper } from './helper/today-helper';
 import { MessageScreen, Messages } from './messages';
 import { InstallHelp, More, watchForInstall } from './more';
+import { PaintingScreen } from './painting';
 import { go, useScreen, useScreenChange } from './nav';
 import { isWaiting, Today } from './today';
 import { Btn, button, Cap, Notice, Title } from './ui';
-import { Show, Works, WorkScreen } from './works';
+import { Refused, Show, Works, WorkScreen } from './works';
 
-const SETUP: Record<string, string> = { '20261224000000_phone_app.sql': 'Notifications and the history of your replies' };
+const SETUP: Record<string, string> = { '20261224000000_phone_app.sql': 'Notifications and the history of your replies', '20261225000000_painting.sql': 'The painting diary and your painting time' };
+
+/** Where somebody can look at a change that was refused. */
+function placeOf(job: Job): string {
+  if (job.kind === 'day') return `#painting/${job.id}`;
+  if (job.kind === 'work') return `#work/${job.id}`;
+  const { type, id } = job.change;
+  return type === 'reply' || type === 'enquiry' ? `#message/${id}` : type === 'painting-times' ? '#painting' : type.startsWith('painting') ? `#painting/${id}` : type === 'work' || type === 'sold' ? `#work/${id}` : '#today';
+}
 
 /* Drawn in the same uneven line as the pictures in the website's header. */
 const pen = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -39,7 +48,7 @@ function Bar({ name, waiting }: { name: string; waiting: number }) {
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DDD9D3] bg-white pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto flex max-w-xl items-end px-1">
-        {tab('today', 'Today', name === 'today')}
+        {tab('today', 'Today', name === 'today' || name === 'painting')}
         {tab('works', 'Works', name === 'works' || name === 'work')}
         <a href="#add" aria-label="Add a work" aria-current={name === 'add' ? 'page' : undefined} className="-mt-5 block shrink-0 rounded-full px-1 transition-transform active:scale-95">
           <Cap color="#D6009A" className="h-[74px] w-[74px]"><path d="M32 21.500c.2 7 .1 14 0 21M21.600 32.100c7-.3 14-.2 20.900 0" fill="none" stroke="#fff" strokeWidth="4.200" strokeLinecap="round" /></Cap>
@@ -98,13 +107,15 @@ export function PhoneApp() {
 
   const unsent = jobs.filter((j) => !j.error);
   const refused = jobs.filter((j) => j.error);
-  const elsewhere = refused.filter((j) => subject(j) !== screen.id);
+  const here = `#${[screen.name, screen.id].filter(Boolean).join('/')}`;
+  const elsewhere = refused.filter((j) => placeOf(j) !== here);
   const waiting = new Set(unsent.map(subject));
   const screens = {
     today: () => <Today key={today} studio={view} helper={state.helper.on ? <TodayHelper studio={view} helper={state.helper} offline={state.offline} unsent={unsent.length} /> : null} />,
     works: () => <Works studio={view} waiting={waiting} />,
     work: () => <WorkScreen studio={view} id={screen.id} jobs={jobs} />,
-    add: () => <Add studio={view} />,
+    add: () => <Add key={screen.id} studio={view} from={screen.id} />,
+    painting: () => <PaintingScreen studio={view} id={screen.id} jobs={jobs} />,
     messages: () => <Messages studio={view} jobs={jobs} />,
     message: () => <MessageScreen studio={view} id={screen.id} jobs={jobs} offline={state.offline} />,
     more: () => <More studio={view} helper={state.helper} />,
@@ -117,7 +128,8 @@ export function PhoneApp() {
           {state.session === 'signed-out' && <Notice tone="problem"><p>Sign in again to send and receive. What you see is from your last visit.</p><a href="/login?next=/app" className={cn(button('quiet'), 'px-0')}>Sign in</a></Notice>}
           {state.session === 'ok' && state.offline && <Notice>{state.problem ?? (unsent.length ? `No signal. ${unsent.length === 1 ? 'One change is' : `${unsent.length} changes are`} kept here and sent when it is back.` : 'No signal. Everything here still works.')}</Notice>}
           {!state.offline && state.problem && <Notice tone="problem">{state.problem}</Notice>}
-          {elsewhere.length > 0 && <Notice tone="problem"><p>{elsewhere.length === 1 ? 'One change was' : `${elsewhere.length} changes were`} not accepted by the studio.</p><a href={elsewhere[0].kind === 'change' && ['reply', 'enquiry'].includes(elsewhere[0].change.type) ? `#message/${subject(elsewhere[0])}` : `#work/${subject(elsewhere[0])}`} className={cn(button('quiet'), 'px-0')}>Look at it</a></Notice>}
+          {elsewhere.length > 0 && <Notice tone="problem"><p>{elsewhere.length === 1 ? 'One change was' : `${elsewhere.length} changes were`} not accepted by the studio.</p><a href={placeOf(elsewhere[0])} className={cn(button('quiet'), 'px-0')}>Look at it</a></Notice>}
+          {here === '#today' && refused.filter((j) => placeOf(j) === here).map((j) => <Refused key={j.key} jobs={[j]} about={subject(j)} />)}
           {view.setup && screen.name === 'today' && <Notice>{SETUP[view.setup] ?? 'Some of the studio'} still {SETUP[view.setup] ? 'need' : 'needs'} a database update: {view.setup}. DEPLOYMENT.md has the steps.</Notice>}
         </div>
         {(screens[screen.name as keyof typeof screens] ?? screens.today)()}

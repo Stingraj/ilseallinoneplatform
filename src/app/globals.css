@@ -140,6 +140,9 @@
 
 /* The phone app's character comes up from below. */
 .cheer { animation: cheer-in .45s cubic-bezier(.2, 1.2, .4, 1) both; }
+/* The photos of a painting, one after the other. */
+.grow-in { animation: grow-in .5s ease both; }
+@keyframes grow-in { from { opacity: 0; } }
 @keyframes cheer-in { from { transform: translateY(115%); } }
 
 @media (prefers-reduced-motion: reduce) {

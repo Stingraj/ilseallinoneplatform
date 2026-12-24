@@ -70,6 +70,9 @@ Added after the review above and not part of it.
 - **What is on the phone:** works, messages with email addresses and phone numbers, the to-do list and pictures, so that the app works without a signal. Anyone who can unlock the phone can open them; the app says so. Signing out, in the app or in the studio, deletes everything.
 - **Two people, one phone:** waiting changes carry the person who made them. If somebody else signs in, the server refuses them and the phone forgets them.
 - **Notifications:** the server only calls the push services of Apple, Google, Mozilla and Microsoft, never another address a browser gives it. The text of a notification is encrypted for that one phone, but it can appear on a locked screen.
+- **Painting diary:** the photos are in a private bucket. They have no public address; the app fetches them through a route that checks for the owner every time. Deleting a diary deletes its files.
+- **Helper notes and answers** are personal. Only an owner of the studio can read or write them, which includes every owner if there is more than one. Like the works, they are kept on the phone until somebody signs out, and what the helper says can be read by whoever looks at the screen.
+- **Calendar file:** the only route of the app that needs no sign-in. It turns the days and the time in its own address into a file, and reads nothing.
 - **Pictures** must be real JPEG files of at most 4 MB. The app removes the place where a photo was taken, because it draws the picture anew.
 - **A lost phone:** set a new password under **Your account**. All other devices are signed out and get nothing new. What is already on the phone stays there, so also erase the phone itself with Apple's or Google's own service.
 

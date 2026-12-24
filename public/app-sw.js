@@ -58,7 +58,7 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
-  const picture = url.pathname === '/_next/image' || url.pathname.startsWith('/site/works/') || url.pathname.includes('/storage/v1/object/public/');
+  const picture = url.pathname === '/_next/image' || url.pathname.startsWith('/site/works/') || (url.origin === self.location.origin && url.pathname.startsWith('/api/app/days/')) || url.pathname.includes('/storage/v1/object/public/');
   if (!picture && !(url.origin === self.location.origin && /^\/(_next\/static|characters)\//.test(url.pathname))) return;
   event.respondWith(caches.match(request.url, { cacheName: picture ? PICTURES : SHELL }).then((kept) => kept || fetch(request)));
 });

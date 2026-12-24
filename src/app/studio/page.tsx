@@ -5,6 +5,9 @@ import { EmptyState } from '@/components/studio/empty-state';
 import { MetricCard } from '@/components/studio/metric-card';
 import { PageHeader } from '@/components/studio/page-header';
 import { SetupNotice } from '@/components/studio/setup-notice';
+import { StudioHelper } from '@/components/studio/studio-helper';
+import { isCurrent } from '@/lib/app/painting';
+import { loadPainting } from './painting/load';
 import { TodoList } from './todo-list';
 import { formatCurrency, isSale } from '@/lib/catalog';
 import { MIGRATION_HINT, isMissingSchema, requireOwnerPage } from '@/lib/studio/data';
@@ -25,7 +28,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const supabase = await requireOwnerPage();
   const today = new Date().toISOString().slice(0, 10);
 
-  const [artworks, sales, enquiries, campaigns, views, exhibitions, reminders] = await Promise.all([
+  const [artworks, sales, enquiries, campaigns, views, exhibitions, reminders, desk] = await Promise.all([
     supabase.from('artworks').select('id, title, status, image_url, created_at, updated_at').order('updated_at', { ascending: false }),
     supabase.from('sales').select('id, sale_price, discount, commission_percentage, sale_date, status').gte('sale_date', since.slice(0, 10)),
     supabase.from('enquiries').select('id, name, message, status, created_at, artwork_id').gte('created_at', since).order('created_at', { ascending: false }),
@@ -33,7 +36,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     supabase.from('analytics_events').select('id', { count: 'exact', head: true }).eq('event', 'artwork_view').gte('created_at', since),
     supabase.from('exhibitions').select('id, title, venue, start_date, end_date').gte('end_date', today).order('start_date').limit(4),
     supabase.from('reminders').select('id, title, due_date, related_type, related_id').eq('status', 'pending').order('due_date', { nullsFirst: false }).limit(30),
+    loadPainting(supabase).catch(() => null), // the overview does without it
   ]);
+  const easel = desk?.paintings.find(isCurrent);
 
   const allArtworks = artworks.data ?? [];
   const available = allArtworks.filter((a) => a.status === 'Available').length;
@@ -69,6 +74,12 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       />
 
       {studioSchemaMissing && <SetupNotice title="Some metrics are not connected yet">{MIGRATION_HINT}</SetupNotice>}
+
+      <StudioHelper
+        notes={desk?.notes ?? []}
+        line={easel ? `${easel.title} is on the easel.` : 'What are you painting?'}
+        go={desk ? { label: easel ? 'Open it' : 'Start a diary', href: '/studio/painting' } : undefined}
+      />
 
       <section aria-label="Key figures" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Artworks in the archive" value={String(allArtworks.length)} hint={`${available} available · ${sold} sold`} icon={Images} accent="#5B8DEF" />

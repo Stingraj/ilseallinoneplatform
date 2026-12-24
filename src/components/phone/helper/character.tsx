@@ -9,7 +9,7 @@ import type { Act, Stage } from './stage';
 /** The stage, loaded the first time somebody needs it. null: this phone cannot draw in 3D. */
 let loading: Promise<Stage | null> | null = null;
 export const stage = () => (loading ??= import('./stage').then((m) => m.getStage()).catch((error) => { console.warn('No 3D here', error); loading = null; return null; }));
-export const play = (act: Act) => { void stage().then((s) => s?.play(act)); };
+export const play = (act: Act | 'love') => { void stage().then((s) => s?.play(act)); };
 
 /** Whether the character on this screen can be seen right now. If not, it comes up from below to say something. */
 export const inSight = () => { const r = document.querySelector('[data-helper]')?.getBoundingClientRect(); return Boolean(r && r.bottom > 90 && r.top < window.innerHeight - 160); };
@@ -20,7 +20,7 @@ let kept: Who | null = null;
  * A character, live. Until it has loaded, and on phones without 3D, its picture stands there instead. Press it and it
  * reacts, draw a finger across it and it turns.
  */
-export function Character({ who, name, act, className, onPress }: { who: Who; name: string; /** What it does when it appears. */ act?: Act; className?: string; onPress?: () => void }) {
+export function Character({ who, name, act, className, onPress }: { who: Who; name: string; /** What it does when it appears. */ act?: Act | 'love'; className?: string; onPress?: () => void }) {
   const box = useRef<HTMLSpanElement>(null);
   const [live, setLive] = useState<Who | null>(null);
   const [mine, setMine] = useState(false);

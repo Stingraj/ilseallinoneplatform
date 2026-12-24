@@ -6,11 +6,11 @@
 
 | Test | Result | Run it again |
 |---|---|---|
-| Unit tests | 112 passed | `npm test` |
-| Integration tests | 25 passed | `npm run test:integration` (needs the local stack) |
+| Unit tests | 119 passed | `npm test` |
+| Integration tests | 29 passed | `npm run test:integration` (needs the local stack) |
 | Database: apply, check rules, roll back, apply again | Passed | `scripts/test-migrations.sh` |
 | Types | No errors | `npm run typecheck` |
-| Lint | 0 errors, 87 warnings, most of them older | `npm run lint` |
+| Lint | 0 errors, 92 warnings, most of them older | `npm run lint` |
 | Production build | Passed, and its main pages were opened | `npm run build` |
 | Browser and API scripts for marketing and two-step sign-in, 99 steps (23 December) | Passed | Not in the repository |
 | Browser scripts for the phone app, replies and passwords | Passed | Not in the repository |
@@ -26,9 +26,11 @@
 - **Developers:** REST API, webhooks with signatures, OAuth, the examples of both libraries.
 - **Business:** sign-up, invitations, roles, plans, limits, credits, payments against a stand-in, white label, suspending a workspace.
 - **Two-step sign-in:** turning on, wrong and right codes, magic link, lost phone, new recovery code, turning off. With only the password: no page, no route and no database row.
-- **Screens:** every studio, marketing and public page, 50 in all, opened with realistic data at desktop and phone size: no errors, nothing without a name for screen readers except hidden helper fields, no sideways scrolling.
+- **Screens:** every studio, marketing and public page, 51 in all, opened with realistic data at desktop and phone size: no errors, nothing without a name for screen readers except hidden helper fields, no sideways scrolling.
 - **Phone app:** as an emulated iPhone: opening without a signal, a new work with a straightened photo, a sale and a to-do made offline, closing the app, and everything arriving once when the signal is back; a refused change; a reply through the studio and through the mail app; the morning note; pressing a notification; signing out leaves nothing behind.
 - **Helper in the phone app:** all three characters, choosing and renaming them, turning one with a finger, a sale, a finished task, sending it away and calling it back. Without a signal, on a phone without 3D, and with reduced motion.
+- **Painting:** as an emulated Android phone (Pixel 7) and an emulated iPhone: a new diary, photos from the camera and the library, a photo without a signal that is sent later, removing one, looking back, playing them all, finishing, deleting; painting time and both kinds of calendar; a note with a question and its answer. The same in the studio on a computer, and before the new database file has been run.
+- **Painting reminder:** at the right time on the phone's own clock, once a day, not hours later, not on other days. Against a stand-in for the push service.
 - **Passwords:** a forgotten password by email, a new one, the old devices signed out.
 
 ## What was not tested
@@ -36,7 +38,7 @@
 | Not tested | Why |
 |---|---|
 | The live site with a database | The website is published, but the database changes are not applied yet |
-| The phone app on a real iPhone or Android phone | Only an emulated iPhone in Chromium was used. Installing, the camera, notifications through Apple and Google, and how smoothly the 3D helper moves need a real phone |
+| The phone app on a real iPhone or Android phone | Only emulated phones in Chromium were used, never Safari itself. Installing, the calendar, the camera, notifications through Apple and Google, and how smoothly the 3D helper moves need a real phone |
 | Two-step sign-in with a real phone | The codes were calculated by the test, the way an authenticator app does |
 | Resend, Amazon SES, Postal, Twilio, WhatsApp, Meta, LinkedIn, Shopify, WooCommerce, Stripe, AI providers | No accounts. The code follows their documentation, and the answers were played by a stand-in |
 | Whether emails reach the inbox | Needs a real domain with a sending history |

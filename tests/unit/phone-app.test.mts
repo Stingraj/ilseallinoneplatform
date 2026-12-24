@@ -36,6 +36,7 @@ const studio: Snapshot = {
   works: [{ ...fields, id: 'w', title: 'Old', slug: 'old', series: null, image_url: 'https://x/a.jpg', created_at: '2026-01-01T00:00:00Z' }],
   enquiries: [{ id: 'e', contact_id: 'c', artwork_id: 'w', name: 'Ann', email: 'a@example.com', phone: null, message: 'Hello', status: 'new', created_at: '2026-12-24T07:00:00Z', replies: [] }],
   reminders: [], invoices: [], shows: [], mail: { ready: true, from: 'x@example.com' }, push: null,
+  paintings: [], times: { on: false, days: [], at: '10:00' }, notes: [],
 };
 const job = (key: string, rest: object, error?: string) => ({ key, at: '2026-12-24T09:00:00Z', error, ...rest }) as Job;
 
@@ -73,8 +74,8 @@ test('the morning note says what matters, and nothing when there is nothing', ()
   assert.deepEqual(morningNote([], 1), { title: 'Good morning', body: '1 message is waiting for an answer.', url: '/app#messages', tag: 'morning' });
   assert.equal(morningNote(['Varnish'], 0)?.title, 'One thing to do today');
   assert.equal(morningNote(['a', 'b', 'c', 'd', 'e'], 2)?.body, 'a, b, c and 2 more. 2 messages are waiting for an answer.');
-  assert.deepEqual(localTime('America/New_York', new Date('2026-12-24T03:30:00Z')), { day: '2026-12-23', hour: 22 });
-  assert.deepEqual(localTime('Asia/Kolkata', new Date('2026-12-24T18:45:00Z')), { day: '2026-12-25', hour: 0 });
+  assert.deepEqual(localTime('America/New_York', new Date('2026-12-24T03:30:00Z')), { day: '2026-12-23', hour: 22, minute: 22 * 60 + 30, weekday: 3 });
+  assert.deepEqual(localTime('Asia/Kolkata', new Date('2026-12-24T18:45:00Z')), { day: '2026-12-25', hour: 0, minute: 15, weekday: 5 });
   assert.equal(localTime('Nowhere/Land', new Date('2026-12-24T18:45:00Z')).hour, 18, 'an unknown zone falls back to UTC');
 });
 
