@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { submitted } from '@/lib/studio/submit';
 import { saveExhibitionAction } from './actions';
 
 export interface ArtworkOption { id: string; title: string; image_url: string | null; year: number | null }
@@ -34,7 +35,8 @@ export function ExhibitionForm({ initial, artworks, canPublish }: { initial?: Ex
 
   return (
     <form
-      action={(formData) =>
+      method="post"
+      onSubmit={submitted((formData) =>
         startTransition(async () => {
           const result = await saveExhibitionAction(initial?.id ?? null, formData);
           if (!result.success) return void toast.error(result.error ?? 'Could not save');
@@ -42,7 +44,7 @@ export function ExhibitionForm({ initial, artworks, canPublish }: { initial?: Ex
           if (!initial?.id && result.id) router.push(`/studio/exhibitions/${result.id}`);
           else router.refresh();
         })
-      }
+      )}
       className="space-y-6"
     >
       <div className="grid gap-4 sm:grid-cols-2">

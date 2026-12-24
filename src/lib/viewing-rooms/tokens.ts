@@ -25,6 +25,12 @@ export function passcodeProof(roomId: string, secret: string): string {
   return createHmac('sha256', secret).update(`viewing-room:${roomId}`).digest('base64url');
 }
 
+/** The key for those proofs. Without a key of its own, one is derived from the platform's, so a passcode always works. */
+export function roomSecret(env: { VIEWING_ROOM_SECRET?: string; MARKETING_SECRET?: string }): string | null {
+  if (env.VIEWING_ROOM_SECRET) return env.VIEWING_ROOM_SECRET;
+  return env.MARKETING_SECRET ? createHmac('sha256', env.MARKETING_SECRET).update('viewing-rooms').digest('base64url') : null;
+}
+
 export type RoomState = 'open' | 'expired' | 'revoked' | 'inactive';
 
 export function roomState(room: { is_active: boolean | null; revoked_at: string | null; expires_at: string | null }, now = new Date()): RoomState {

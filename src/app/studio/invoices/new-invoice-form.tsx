@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { submitted } from '@/lib/studio/submit';
 import { createInvoiceFromSaleAction } from './actions';
 
 export interface SaleOption { id: string; label: string; contactId: string | null }
@@ -26,14 +27,16 @@ export function NewInvoiceForm({ sales, contacts }: { sales: SaleOption[]; conta
 
   return (
     <form
-      action={(formData) =>
+      method="post"
+      onSubmit={submitted((formData, form) =>
         startTransition(async () => {
           const result = await createInvoiceFromSaleAction(formData);
           if (!result.success) return void toast.error(result.error ?? 'Could not create the invoice');
           toast.success('Invoice created');
+          form.reset();
           router.refresh();
         })
-      }
+      )}
       className="grid gap-4 sm:grid-cols-2"
     >
       <div className="space-y-1.5 sm:col-span-2">

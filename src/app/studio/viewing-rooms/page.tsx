@@ -3,6 +3,7 @@ import { EmptyState } from '@/components/studio/empty-state';
 import { PageHeader } from '@/components/studio/page-header';
 import { SetupNotice } from '@/components/studio/setup-notice';
 import { MIGRATION_HINT, isMissingSchema, requireOwnerPage } from '@/lib/studio/data';
+import { viewingRoomSecret } from '@/lib/viewing-rooms/server';
 import { roomState } from '@/lib/viewing-rooms/tokens';
 import { RoomActions, RoomBuilder } from './room-builder';
 
@@ -18,13 +19,13 @@ export default async function ViewingRoomsPage() {
     supabase.from('contacts').select('id, name').order('name'),
   ]);
   const schemaMissing = isMissingSchema(rooms.error);
-  const secretMissing = !process.env.VIEWING_ROOM_SECRET;
+  const secretMissing = !viewingRoomSecret();
 
   return (
     <div className="space-y-6">
       <PageHeader title="Viewing rooms" description="Private, unlisted presentations for selected collectors. Links can expire and can be revoked at any time." />
       {schemaMissing && <SetupNotice title="Viewing rooms need the database update">{MIGRATION_HINT}</SetupNotice>}
-      {secretMissing && <SetupNotice title="Passcodes are not configured">Set VIEWING_ROOM_SECRET to use passcode-protected rooms. Rooms without a passcode work already.</SetupNotice>}
+      {secretMissing && <SetupNotice title="Passcodes are not configured">Set MARKETING_SECRET to use passcode-protected rooms. Rooms without a passcode work already.</SetupNotice>}
 
       <div className="grid gap-6 xl:grid-cols-5">
         <section className="studio-card p-6 xl:col-span-2" aria-labelledby="new-room">

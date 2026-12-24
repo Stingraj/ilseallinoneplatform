@@ -79,7 +79,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: ArtistProfile 
 
       const { url } = await res.json();
       setFormData((prev) => ({ ...prev, profile_photo_url: url }));
-      toast.success('Photo uploaded');
+      toast.success('Photo uploaded. Save the profile to use it.');
     } catch (error: any) {
       toast.error(error.message || 'Error uploading photo');
     } finally {

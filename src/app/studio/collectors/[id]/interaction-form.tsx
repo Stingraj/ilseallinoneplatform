@@ -1,26 +1,26 @@
 'use client';
 
-import { useRef, useTransition } from 'react';
+import { useTransition } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { submitted } from '@/lib/studio/submit';
 import { addInteractionAction } from '../actions';
 
 export function InteractionForm({ contactId }: { contactId: string }) {
-  const ref = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
   return (
     <form
-      ref={ref}
-      action={(formData) =>
+      method="post"
+      onSubmit={submitted((formData, form) =>
         startTransition(async () => {
           const result = await addInteractionAction(contactId, formData);
           if (result.success) {
-            ref.current?.reset();
+            form.reset();
             toast.success('Added to history');
           } else toast.error(result.error ?? 'Could not save');
         })
-      }
+      )}
       className="space-y-3"
     >
       <div className="flex gap-2">

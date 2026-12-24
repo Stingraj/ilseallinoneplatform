@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { submitted } from '@/lib/studio/submit';
 import { createViewingRoomAction, renewViewingRoomLinkAction, revokeViewingRoomAction } from './actions';
 
 interface ArtworkOption { id: string; title: string; image_url: string | null; status: string }
@@ -36,11 +37,12 @@ export function RoomBuilder({ artworks, contacts }: { artworks: ArtworkOption[];
 
   return (
     <form
-      action={(formData) => startTransition(async () => {
+      method="post"
+      onSubmit={submitted((formData) => startTransition(async () => {
         const result = await createViewingRoomAction(formData);
         if (!result.success) return void toast.error(result.error ?? 'Could not create the room');
         setLink(result.link ?? null);
-      })}
+      }))}
       className="space-y-4"
     >
       <div className="space-y-1.5"><Label htmlFor="vr-title">Title</Label><Input id="vr-title" name="title" placeholder="New paintings for Anna Berg" required /></div>

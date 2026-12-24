@@ -6,14 +6,15 @@
 
 | Test | Result | Run it again |
 |---|---|---|
-| Unit tests | 123 passed | `npm test` |
+| Unit tests | 126 passed | `npm test` |
 | Integration tests | 29 passed | `npm run test:integration` (needs the local stack) |
 | Database: apply, check rules, roll back, apply again | Passed | `scripts/test-migrations.sh` |
 | Types | No errors | `npm run typecheck` |
-| Lint | 0 errors, 92 warnings, most of them older | `npm run lint` |
+| Lint | 0 errors, 86 warnings, most of them older | `npm run lint` |
 | Production build | Passed, and its main pages were opened | `npm run build` |
-| Browser and API scripts for marketing and two-step sign-in, 99 steps (23 December) | Passed | Not in the repository |
+| Browser and API scripts for marketing and two-step sign-in, 99 steps (23 December, repeated on 24 December) | Passed | Not in the repository |
 | Browser scripts for the phone app, replies and passwords | Passed | Not in the repository |
+| Browser script for every form of the studio, each checked in the database, 31 steps | Passed after the four fixes below | Not in the repository |
 
 ## What was tried from beginning to end
 
@@ -34,6 +35,17 @@
 - **Faults found by reviewing the phone app and the new studio pages:** 14 in a first review, 6 in a second one that looked at the corrections, and 2 while testing. Among them: a photo that could get lost when coming back from the camera, a reply that was reported as sent although an older wording had gone out, data that could stay on the phone after signing out, an app that refused every change after the phone had closed its database, and a link to a page that does not exist. All are fixed. They were tried in a browser, most of them first on the old version to see them happen: coming back from the camera, a browser that keeps nothing, a full phone, signing out during an update and without a signal, a price changed on the computer meanwhile, saving while a photo is straightened, a diary that cannot be deleted, the app left open overnight, and a push service that is down.
 - **Sales, invoices and the status of a work:** a reservation that gets an invoice, is cancelled, is paid after all, or is removed; two buyers for one work. A sold work never goes back on sale because of another buyer's entry.
 - **Passwords:** a forgotten password by email, a new one, the old devices signed out.
+
+## The full check on 24 December
+
+The local database had the shape of the live one, and was set up with the single file `supabase/setup/database-setup.sql`. Everything above ran on it once more. It showed four faults, all fixed:
+
+1. **Forms of the studio lost what was typed after any error.** A wrong date emptied the whole exhibition form. The collector, its history, the viewing room and the invoice did the same.
+2. **A viewing room with a passcode could not be opened** where `VIEWING_ROOM_SECRET` was not set. The key is now derived from `MARKETING_SECRET`.
+3. **Messages covered the save button** of the artist profile. They now appear at the top.
+4. **An enquiry was lost** when the work had been deleted while the visitor still had its page open.
+
+New in this check: artwork from adding to deleting, publishing, sale, invoice with tax as a PDF, collector, enquiry and reply, exhibition, viewing room with a passcode, renewed and revoked links, artist profile with photo, catalogue, image tool, and the to-do list.
 
 ## What was not tested
 

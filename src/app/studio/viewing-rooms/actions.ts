@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getOwnerClient } from '@/lib/auth/require-owner';
 import { SITE } from '@/lib/site/config';
 import { isMissingSchema } from '@/lib/studio/data';
+import { viewingRoomSecret } from '@/lib/viewing-rooms/server';
 import { createRoomToken } from '@/lib/viewing-rooms/tokens';
 
 type Result = { success: boolean; error?: string | null; link?: string };
@@ -22,6 +23,7 @@ export async function createViewingRoomAction(formData: FormData): Promise<Resul
   const expiresOn = String(formData.get('expires_on') ?? '');
   const passcode = String(formData.get('passcode') ?? '').trim();
   if (passcode && passcode.length < 6) return { success: false, error: 'Use a passcode of at least 6 characters, or leave it empty.' };
+  if (passcode && !viewingRoomSecret()) return { success: false, error: 'Passcodes are not set up yet. Leave the passcode empty, or set MARKETING_SECRET first.' };
   const showPrices = formData.get('show_prices') === 'on';
 
   const { token, tokenHash } = createRoomToken();

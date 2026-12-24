@@ -18,7 +18,7 @@ export function Compare({ rows, currency }: { rows: Row[]; currency: string }) {
   return (
     <div className="space-y-5">
       <Segmented label="Measure" value={metric} onChange={setMetric} options={[{ value: 'open', label: 'Opened' }, { value: 'click', label: 'Clicked' }, { value: 'cto', label: 'Clicked after opening' }, { value: 'unsub', label: 'Unsubscribed' }, { value: 'revenue', label: 'Sales' }]} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Panel><BarList title={measure.label} unit={measure.unit} format={measure.format} limit={20} rows={shown.map((r) => ({ name: r.name, note: `${day(r.started_at)}, ${r.stats.delivered} delivered`, value: measure.of(r.stats) })).sort((a, b) => b.value - a.value)} empty="Choose campaigns on the right." /></Panel>
         <Panel title="Campaigns"><div className="max-h-[28rem] space-y-3 overflow-y-auto">{rows.map((r) => <CheckField key={r.id} label={r.name} hint={r.subject} checked={chosen.includes(r.id)} onChange={(on) => setChosen(on ? [...chosen, r.id] : chosen.filter((x) => x !== r.id))} />)}</div></Panel>
       </div>
