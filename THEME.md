@@ -1,6 +1,6 @@
 # Theme of the phone app and its helper
 
-One page for whoever changes the app: how it looks, how it speaks and what it must never do. The rest of the website is described in `DESIGN_SYSTEM.md`.
+One page for whoever changes the app: how it looks, how it speaks and what it must never do. The studio's sign-in and code pages follow it too. The rest of the website is described in `DESIGN_SYSTEM.md`.
 
 ## The idea
 

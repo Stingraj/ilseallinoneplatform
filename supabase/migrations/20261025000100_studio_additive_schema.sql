@@ -76,6 +76,14 @@ where a.is_public = true and a.status not in ('Private', 'Archived');
 
 grant select on public.website_artwork_images to anon, authenticated;
 
+-- Some copies of the archive never got these columns, and the view below reads them.
+alter table public.artist_profile
+  add column if not exists nationality text,
+  add column if not exists instagram text,
+  add column if not exists website text,
+  add column if not exists biography text,
+  add column if not exists artist_statement text;
+
 -- Public artist profile without private contact fields (email, phone, studio_address).
 create or replace view public.website_artist_profile as
 select
