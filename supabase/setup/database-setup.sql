@@ -1,19 +1,26 @@
 -- Artist Studio: complete database setup in one file. Built from supabase/migrations by scripts/build-database-setup.py.
--- 1. Put the email address you sign in to the studio with on the marked line below.
--- 2. Paste the whole file into Supabase > SQL Editor of the website's project and press Run.
+-- 1. Paste the whole file into an empty query in Supabase > SQL Editor of the website's project. Select nothing, press Run.
+-- 2. Only if it answers that there are several accounts: put the owner's email address on the marked line, run it again.
+-- It worked only if the result says SETUP COMPLETE.
 -- It runs completely or not at all. No artwork, contact or sale is changed. A copy of every existing table is kept
 -- in the schema studio_backup first. Not included: 20261223000300_private_artist_profile.sql (see DEPLOYMENT.md).
 
 begin;
 
 create temporary table studio_setup (owner_email text) on commit drop;
-insert into studio_setup values ('PUT-YOUR-EMAIL-HERE');  -- <<< the owner's email
+insert into studio_setup values ('PUT-YOUR-EMAIL-HERE');  -- <<< only if there are several accounts
 
 do $setup$
 declare t record;
 begin
+  -- One account only: that is the owner.
+  if (select count(*) from auth.users where email is not null) = 1 then
+    update studio_setup set owner_email = (select u.email from auth.users u where u.email is not null)
+    where owner_email = 'PUT-YOUR' || '-EMAIL-HERE';
+  end if;
   if not exists (select 1 from auth.users u, studio_setup s where lower(u.email) = lower(trim(s.owner_email))) then
-    raise exception 'Nothing was changed. No account in this project has that email address. Check the marked line at the top.';
+    raise exception 'Nothing was changed. Put the email address of the owner on the marked line at the top. Accounts in this project: %',
+      coalesce((select string_agg(email, ', ') from (select email from auth.users where email is not null order by created_at limit 20) a), 'none yet, create one under Authentication > Users');
   end if;
   if to_regclass('public.studio_owners') is not null or to_regclass('public.mk_workspaces') is not null then
     raise exception 'Nothing was changed. Part of the studio setup is already in this database.';
@@ -2543,7 +2550,8 @@ create policy "painting_diary_storage_owner_all" on storage.objects for all to a
 notify pgrst, 'reload schema';
 commit;
 
-select (select count(*) from public.studio_owners) as owners,
+select 'SETUP COMPLETE' as result,
+       (select string_agg(u.email, ', ') from public.studio_owners o join auth.users u on u.id = o.user_id) as owner,
        (select count(*) from pg_tables where schemaname = 'public' and tablename like 'mk\_%') as marketing_tables,
        (select count(*) from public.artworks) as artworks,
        (select count(*) from pg_tables where schemaname = 'studio_backup') as tables_backed_up;
