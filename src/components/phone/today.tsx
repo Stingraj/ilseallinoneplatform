@@ -3,11 +3,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronRight, X } from 'lucide-react';
 import { dayName, localDay, moment, money } from '@/lib/app/format';
-import { change, pictureOf } from '@/lib/app/store';
+import { attempt, pictureOf } from '@/lib/app/store';
 import { HIDDEN_STATUSES, type Reminder, type Snapshot } from '@/lib/app/types';
 import { cn } from '@/lib/utils';
 import { PaintingToday } from './painting';
-import { Btn, Cap, Field, Heading, Picture, Title } from './ui';
+import { Btn, Cap, Field, Heading, Picture, Title, useOne } from './ui';
 
 export const isWaiting = (e: Snapshot['enquiries'][number]) => e.status === 'new' || e.status === 'follow_up';
 
@@ -30,14 +30,14 @@ function Task({ task, today }: { task: Reminder; today: string }) {
   const late = Boolean(task.due_date && task.due_date < today);
   return (
     <li className="flex items-start gap-1">
-      <button type="button" role="checkbox" aria-checked={task.done} aria-label={task.title} onClick={() => void change({ kind: 'change', change: { type: 'reminder-done', id: task.id, done: !task.done } })} className="-ml-2.5 grid h-12 w-12 shrink-0 place-items-center">
+      <button type="button" role="checkbox" aria-checked={task.done} aria-label={task.title} onClick={() => void attempt({ kind: 'change', change: { type: 'reminder-done', id: task.id, done: !task.done } })} className="-ml-2.5 grid h-12 w-12 shrink-0 place-items-center">
         <span className={cn('grid h-7 w-7 place-items-center rounded-full border-2', task.done ? 'border-transparent' : 'border-ink')}>{task.done && <Cap color="#2E8F57" className="h-8 w-8" ><path d="M22 33l7 7 13-15" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></Cap>}</span>
       </button>
       <div className="min-w-0 flex-1 py-3">
         <p className={cn('text-[17px] leading-snug', task.done && 'text-stone line-through')}>{task.title}</p>
         {task.due_date && !task.done && <p className={cn('text-[15px]', late ? 'text-signal' : 'text-stone')}>{late ? `Since ${dayName(task.due_date, today).replace(/^Y/, 'y')}` : dayName(task.due_date, today)}</p>}
       </div>
-      {task.done && <button type="button" aria-label={`Remove ${task.title}`} onClick={() => void change({ kind: 'change', change: { type: 'reminder-remove', id: task.id } })} className="grid h-12 w-12 shrink-0 place-items-center text-stone"><X className="h-5 w-5" aria-hidden /></button>}
+      {task.done && <button type="button" aria-label={`Remove ${task.title}`} onClick={() => void attempt({ kind: 'change', change: { type: 'reminder-remove', id: task.id } })} className="grid h-12 w-12 shrink-0 place-items-center text-stone"><X className="h-5 w-5" aria-hidden /></button>}
     </li>
   );
 }
@@ -45,8 +45,10 @@ function Task({ task, today }: { task: Reminder; today: string }) {
 function NewTask({ today, onDone }: { today: string; onDone: () => void }) {
   const [title, setTitle] = useState('');
   const [day, setDay] = useState(today);
+  const one = useOne();
+  const add = () => one(async () => { if (title.trim() && await attempt({ kind: 'change', change: { type: 'reminder', id: crypto.randomUUID(), title: title.trim(), due_date: day || null, related_type: null, related_id: null } })) onDone(); });
   return (
-    <form className="space-y-4 rounded-lg bg-[#F6F4F1] p-4" onSubmit={(e) => { e.preventDefault(); if (!title.trim()) return; void change({ kind: 'change', change: { type: 'reminder', id: crypto.randomUUID(), title: title.trim(), due_date: day || null, related_type: null, related_id: null } }); onDone(); }}>
+    <form className="space-y-4 rounded-lg bg-[#F6F4F1] p-4" onSubmit={(e) => { e.preventDefault(); void add(); }}>
       <Field label="What do you want to remember?" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} autoFocus enterKeyHint="done" />
       <Field label="When?" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
       <div className="flex gap-3"><Btn type="submit" look="main" disabled={!title.trim()}>Add</Btn><Btn look="quiet" onClick={onDone}>Cancel</Btn></div>
@@ -108,7 +110,7 @@ export function Today({ studio, helper }: { studio: Snapshot; helper: ReactNode 
         <section aria-labelledby="unpaid">
           <Heading id="unpaid">{late.length === 1 ? 'One invoice is late' : `${late.length} invoices are late`}</Heading>
           <ul className="mt-2 divide-y divide-[#DDD9D3]">{late.map((i) => (
-            <li key={i.id}><a href={`/studio/invoices/${i.id}`} className="flex items-center justify-between gap-3 py-3"><span className="min-w-0"><span className="block truncate text-[17px] font-medium">{i.who ?? `Invoice ${i.number}`}</span><span className="text-[15px] text-stone">{i.who ? `Invoice ${i.number}, due ${dayName(i.due_date, today)}` : `Due ${dayName(i.due_date, today)}`}</span></span><span className="shrink-0 text-[17px]">{money(i.amount, i.currency)}</span></a></li>
+            <li key={i.id}><a href={`/studio/invoices#${i.id}`} className="flex items-center justify-between gap-3 py-3"><span className="min-w-0"><span className="block truncate text-[17px] font-medium">{i.who ?? `Invoice ${i.number}`}</span><span className="text-[15px] text-stone">{i.who ? `Invoice ${i.number}, due ${dayName(i.due_date, today)}` : `Due ${dayName(i.due_date, today)}`}</span></span><span className="shrink-0 text-[17px]">{money(i.amount, i.currency)}</span></a></li>
           ))}</ul>
         </section>
       )}

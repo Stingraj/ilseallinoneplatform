@@ -5,11 +5,11 @@ import { Mail, Phone } from 'lucide-react';
 import { dayName, localDay, moment, money, plusDays } from '@/lib/app/format';
 import { subject, type Job } from '@/lib/app/jobs';
 import { publicLink } from '@/lib/app/link';
-import { change, pictureOf } from '@/lib/app/store';
+import { attempt, pictureOf } from '@/lib/app/store';
 import { type Enquiry, type EnquiryStatus, type Snapshot } from '@/lib/app/types';
 import { cn } from '@/lib/utils';
 import { isWaiting } from './today';
-import { Btn, button, Heading, input, Notice, Picture, Title } from './ui';
+import { Btn, button, Heading, input, Notice, Picture, Title, useOne } from './ui';
 import { BackButton, Refused } from './works';
 
 const LABEL: Record<EnquiryStatus, string> = { new: 'New', replied: 'Answered', follow_up: 'Follow up', closed: 'Closed', spam: 'Spam' };
@@ -60,13 +60,16 @@ function OpenMessage({ message, studio, jobs }: { message: Enquiry; studio: Snap
   const [reminded, setReminded] = useState<string | null>(null);
   const work = studio.works.find((w) => w.id === message.artwork_id);
   const first = message.name.split(/\s+/)[0];
-  const status = (s: EnquiryStatus) => void change({ kind: 'change', change: { type: 'enquiry', id: message.id, status: s } });
-  const reply = (send: boolean) => { void change({ kind: 'change', change: { type: 'reply', id: message.id, replyId: crypto.randomUUID(), text: text.trim(), send } }); setText(''); setAsked(false); };
-  const remind = (day: string) => {
-    void change({ kind: 'change', change: { type: 'reminder', id: crypto.randomUUID(), title: `Answer ${message.name}${work ? ` about ${work.title}` : ''}`, due_date: day, related_type: message.contact_id ? 'contact' : null, related_id: message.contact_id } });
-    if (message.status === 'new') status('follow_up');
+  const one = useOne();
+  const status = (s: EnquiryStatus) => attempt({ kind: 'change', change: { type: 'enquiry', id: message.id, status: s } });
+  // What was typed goes away only when the phone has it.
+  const reply = (send: boolean) => one(async () => { if (await attempt({ kind: 'change', change: { type: 'reply', id: message.id, replyId: crypto.randomUUID(), text: text.trim(), send } })) { setText(''); setAsked(false); } });
+  const remind = (day: string) => one(async () => {
+    const kept = await attempt({ kind: 'change', change: { type: 'reminder', id: crypto.randomUUID(), title: `Answer ${message.name}${work ? ` about ${work.title}` : ''}`, due_date: day, related_type: message.contact_id ? 'contact' : null, related_id: message.contact_id } });
+    if (!kept) return;
+    if (message.status === 'new') await status('follow_up');
     setReminded(day);
-  };
+  });
   const details = () => {
     if (!work) return;
     const facts = [work.title, [work.medium, work.dimensions, work.year].filter(Boolean).join(', '), work.price !== null && work.status === 'Available' ? money(work.price, work.currency) : work.status === 'Available' ? '' : work.status, publicLink(work) ?? ''];
@@ -98,9 +101,9 @@ function OpenMessage({ message, studio, jobs }: { message: Enquiry; studio: Snap
         <textarea aria-labelledby="answer" value={text} onChange={(e) => { setText(e.target.value); setAsked(false); }} rows={6} maxLength={10000} className={cn(input, 'leading-relaxed')} />
         {work && <Btn look="quiet" className="px-0" onClick={details}>Add the details of {work.title}</Btn>}
         {asked ? (
-          <Notice><p>Did you send it? Then it is noted here, and the message counts as answered.</p><div className="mt-3 flex gap-3"><Btn look="main" onClick={() => reply(false)}>Yes, I sent it</Btn><Btn look="quiet" onClick={() => setAsked(false)}>No</Btn></div></Notice>
+          <Notice><p>Did you send it? Then it is noted here, and the message counts as answered.</p><div className="mt-3 flex gap-3"><Btn look="main" onClick={() => void reply(false)}>Yes, I sent it</Btn><Btn look="quiet" onClick={() => setAsked(false)}>No</Btn></div></Notice>
         ) : studio.mail.ready ? (
-          <div><Btn look="main" disabled={!text.trim()} onClick={() => reply(true)} className="w-full">Send</Btn><p className="mt-2 text-[15px] text-stone">Goes out from {studio.mail.from}.</p></div>
+          <div><Btn look="main" disabled={!text.trim()} onClick={() => void reply(true)} className="w-full">Send</Btn><p className="mt-2 text-[15px] text-stone">Goes out from {studio.mail.from}.</p></div>
         ) : (
           <a href={text.trim() ? mailto : undefined} aria-disabled={!text.trim()} onClick={() => { if (text.trim()) setAsked(true); }} className={cn(button('main'), 'w-full', !text.trim() && 'opacity-50')}>Open in your mail app</a>
         )}
@@ -108,10 +111,10 @@ function OpenMessage({ message, studio, jobs }: { message: Enquiry; studio: Snap
 
       <section aria-labelledby="later" className="space-y-3">
         <Heading id="later">Not now</Heading>
-        {reminded ? <p role="status" className="text-[17px]">It is on your list for {dayName(reminded, localDay()).replace(/^T/, 't')}.</p> : <div className="flex flex-wrap gap-3"><Btn onClick={() => remind(plusDays(1))}>Remind me tomorrow</Btn><Btn onClick={() => remind(plusDays(7))}>In a week</Btn></div>}
+        {reminded ? <p role="status" className="text-[17px]">It is on your list for {dayName(reminded, localDay()).replace(/^T/, 't')}.</p> : <div className="flex flex-wrap gap-3"><Btn onClick={() => void remind(plusDays(1))}>Remind me tomorrow</Btn><Btn onClick={() => void remind(plusDays(7))}>In a week</Btn></div>}
         <div className="flex flex-wrap gap-x-6">
-          {message.status === 'closed' ? <Btn look="quiet" className="px-0" onClick={() => status('new')}>Open it again</Btn> : <Btn look="quiet" className="px-0" onClick={() => status('closed')}>It needs no answer</Btn>}
-          <Btn look="quiet" className="px-0" onClick={() => { status('spam'); window.location.hash = 'messages'; }}>It is spam</Btn>
+          {message.status === 'closed' ? <Btn look="quiet" className="px-0" onClick={() => void status('new')}>Open it again</Btn> : <Btn look="quiet" className="px-0" onClick={() => void status('closed')}>It needs no answer</Btn>}
+          <Btn look="quiet" className="px-0" onClick={() => void status('spam').then((kept) => { if (kept) window.location.hash = 'messages'; })}>It is spam</Btn>
         </div>
       </section>
     </div>

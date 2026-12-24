@@ -4,7 +4,7 @@ import { FormEvent, Fragment, useCallback, useEffect, useMemo, useState } from '
 import { Check, ChevronDown, ChevronsUpDown, DollarSign, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Artwork, Sale } from '@/lib/types/database';
-import { formatCurrency, isSale, getArtworkInventoryNumber } from '@/lib/catalog';
+import { formatCurrency, isSale, getArtworkInventoryNumber, SALE_STATUSES, type SaleStatus } from '@/lib/catalog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -174,6 +174,7 @@ export default function SalesTrackerPage() {
   const [expandedYear, setExpandedYear] = useState<string | null>(null);
   const [editingSaleId, setEditingSaleId] = useState<string | null>(null);
   const [editData, setEditData] = useState<SaleForm>(emptyForm());
+  const [editStatus, setEditStatus] = useState<SaleStatus>('paid');
 
   const loadSales = useCallback(async () => {
     setLoading(true);
@@ -236,6 +237,7 @@ export default function SalesTrackerPage() {
 
   function startEditing(sale: Sale) {
     setEditingSaleId(sale.id);
+    setEditStatus((sale.status as SaleStatus | null) ?? 'paid');
     setEditData({
       artwork_id: sale.artwork_id || '',
       sale_date: sale.sale_date || '',
@@ -257,7 +259,7 @@ export default function SalesTrackerPage() {
       return;
     }
 
-    const result = await updateSaleAction({ id: editingSaleId, ...data });
+    const result = await updateSaleAction({ id: editingSaleId, status: editStatus, ...data });
     if (!result.success) {
       toast.error(result.error);
       return;
@@ -418,6 +420,13 @@ export default function SalesTrackerPage() {
                                     <td colSpan={9} className="border-t border-slate-100 p-4">
                                       <form onSubmit={saveEdit} className="grid gap-3 md:grid-cols-2">
                                         {formFields('edit', editData, setEditData)}
+                                        <div className="space-y-2">
+                                          <Label htmlFor="edit-status">Where it stands</Label>
+                                          <select id="edit-status" value={editStatus} onChange={(event) => setEditStatus(event.target.value as SaleStatus)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                                            {SALE_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                                          </select>
+                                          {!isSale({ status: editStatus }) && <p className="text-xs text-slate-500">Not counted in the figures until it is sold.</p>}
+                                        </div>
                                         <div className="col-span-full flex justify-end gap-2">
                                           <Button type="button" variant="outline" onClick={() => setEditingSaleId(null)}>Cancel</Button>
                                           <Button type="submit">Save changes</Button>

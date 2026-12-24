@@ -1,4 +1,4 @@
-import { Artwork, ArtistProfileRow } from '@/lib/types/database';
+import type { Artwork, ArtistProfileRow } from './types/database.ts';
 
 export const ARTWORK_STATUS_OPTIONS = [
   'Available',
@@ -43,6 +43,9 @@ export const DEFAULT_CATALOG_SETTINGS: CatalogSettings = {
   sortOrder: 'custom',
 };
 
+/** How far a sale has come, as the database knows it. */
+export const SALE_STATUSES = [['lead', 'Not sold yet'], ['reserved', 'Reserved'], ['invoice_sent', 'Sold, invoice sent'], ['paid', 'Sold and paid'], ['delivered', 'Sold and delivered']] as const;
+export type SaleStatus = (typeof SALE_STATUSES)[number][0];
 /** A lead or a reservation is a hope, not a sale: neither belongs in the figures. */
 export const isSale = (sale: { status?: string | null }) => !['lead', 'reserved'].includes(sale.status ?? '');
 

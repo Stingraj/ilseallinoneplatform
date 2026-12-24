@@ -44,7 +44,7 @@ export function lines(s: Snapshot, now = new Date(), waiting: { offline: boolean
   }
   const due = s.reminders.filter((r) => !r.done && r.due_date && r.due_date <= today).sort((a, b) => a.due_date!.localeCompare(b.due_date!));
   for (const r of due.slice(0, 3)) found.push({ id: `reminder-${r.id}`, text: `${r.due_date === today ? 'Today you wanted to remember this' : `This has been on your list ${since(r.due_date!, today)}`}: ${r.title.replace(/[.\s]+$/, '')}.`, ...(r.related_type === 'artwork' && r.related_id ? { go: { label: 'Open the work', href: `#work/${r.related_id}` } } : {}) });
-  for (const i of s.invoices.filter((x) => x.due_date < today).slice(0, 2)) found.push({ id: `invoice-${i.id}`, text: `${i.who ? `${i.who} has` : `Invoice ${i.number} has`} not paid yet. It was due ${on(i.due_date, today)}. A friendly note often helps.`, go: { label: 'Open the invoice', href: `/studio/invoices/${i.id}` } });
+  for (const i of s.invoices.filter((x) => x.due_date < today).slice(0, 2)) found.push({ id: `invoice-${i.id}`, text: `${i.who ? `${i.who} has` : `Invoice ${i.number} has`} not paid yet. It was due ${on(i.due_date, today)}. A friendly note often helps.`, go: { label: 'Open the invoice', href: `/studio/invoices#${i.id}` } });
   for (const x of s.shows.filter((x) => x.start_date && x.start_date >= today && x.start_date <= plusDays(21, now))) found.push({ id: `show-${x.id}`, text: `${x.title} opens ${on(x.start_date!, today)}${x.venue ? ` at ${x.venue}` : ''}. Is everything ready?`, go: { label: 'Open the exhibition', href: `/studio/exhibitions/${x.id}` } });
 
   // A photo at the end of the day's work: after painting time, or in the afternoon.

@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { localDay } from '@/lib/app/format';
 import { subject, type Job } from '@/lib/app/jobs';
 import { pushState } from '@/lib/app/push-client';
-import { forget, getServerState, getState, start, subscribe, sync, type State } from '@/lib/app/store';
+import { forget, getServerState, getState, left, start, subscribe, sync, type State } from '@/lib/app/store';
 import { createClient } from '@/lib/supabase/client';
+import { endSession } from '@/lib/supabase/sign-out';
 import { cn } from '@/lib/utils';
 import { Add } from './add';
 import { Cheer } from './helper/cheer';
@@ -62,31 +64,34 @@ function Bar({ name, waiting }: { name: string; waiting: number }) {
 
 /** Before there is anything to show. */
 function Door({ state }: { state: State }) {
-  const leave = async () => { await forget(); await createClient().auth.signOut({ scope: 'local' }).catch(() => undefined); window.location.href = '/login?next=/app'; };
+  const leave = async () => { await forget(); await endSession(createClient(), 'local'); left(); window.location.href = '/login?next=/app'; };
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 px-5 py-16">
       <Cap color="#D6009A" className="h-24 w-24"><g transform="translate(32 31.5) scale(.96) translate(-16.200 -16)" {...pen} stroke="#fff"><path d="M5.200 14.600 15.600 4.400c.4-.4.9-.3 1.300.1l10 10.300M7.600 13.200c-.3 4.400-.2 9-.1 14.100 5.600.3 11.400.2 17-.1.2-4.600.2-9.400-.2-13.900M13.200 27c-.2-3-.2-5.600.1-8.300 1.900-.2 3.700-.2 5.500.1.2 2.800.1 5.400 0 8.200M21.300 8.600c0-1.500 0-2.600.1-3.900h2.500c.1 2.100 0 4.200 0 6.400" /></g></Cap>
-      {state.session === 'signed-out' ? (<><Title>Your studio, on your phone</Title><p className="text-[17px] leading-snug text-stone">Photograph a painting and it is in your archive. Answer messages from your website. It works without a signal too.</p><a href="/login?next=/app" className={button('main')}>Sign in</a><InstallHelp /></>)
+      {state.session === 'leaving' ? <p role="status" className="font-hand text-[28px] font-bold">Signing out</p> : state.session === 'signed-out' ? (<><Title>Your studio, on your phone</Title><p className="text-[17px] leading-snug text-stone">Photograph a painting and it is in your archive. Answer messages from your website. It works without a signal too.</p><a href="/login?next=/app" className={button('main')}>Sign in</a><InstallHelp /></>)
         : state.session === 'refused' ? (<><Title>This account is not the studio’s</Title><p className="text-[17px] leading-snug text-stone">The app is only for the person who owns the studio. Sign in with that account.</p><Btn look="main" onClick={() => void leave()}>Use another account</Btn></>)
-          : state.offline ? (<><Title>No connection to the studio</Title><p className="text-[17px] leading-snug text-stone">{state.problem ?? 'Your phone keeps nothing of the studio yet. Open the app once with a signal, and from then on it works without.'}</p><Btn look="main" disabled={state.busy} onClick={() => void sync()}>Try again</Btn></>)
+          : state.offline || (state.problem && !state.busy) ? (<><Title>{state.offline ? 'No connection to the studio' : 'Your studio did not open'}</Title><p className="text-[17px] leading-snug text-stone">{state.problem ?? 'Your phone keeps nothing of the studio yet. Open the app once with a signal, and from then on it works without.'}</p><Btn look="main" disabled={state.busy} onClick={() => void sync()}>Try again</Btn></>)
             : <p role="status" className="font-hand text-[28px] font-bold">Opening your studio</p>}
     </main>
   );
 }
 
+const hourNow = () => `${localDay()} ${new Date().getHours()}`;
+
 export function PhoneApp() {
   const state = useSyncExternalStore(subscribe, getState, getServerState);
   const screen = useScreen();
   const main = useRef<HTMLElement>(null);
-  const [today, setToday] = useState(0);
+  const [hour, setHour] = useState(hourNow);
   useScreenChange(`${screen.name}/${screen.id}`, main);
 
   useEffect(() => {
     const stops = [watchForInstall()];
     let gone = false;
     void start().then((stop) => { if (gone) stop(); else stops.push(stop); });
-    // A new day while the app stays open.
-    const wake = () => { if (document.visibilityState === 'visible') setToday(Math.floor(Date.now() / 3_600_000)); };
+    // Coming back at another time draws the screens again. Only the helper starts anew, with its greeting: the camera may be
+    // about to hand over a photo to the others.
+    const wake = () => { if (document.visibilityState === 'visible') setHour(hourNow()); };
     document.addEventListener('visibilitychange', wake);
     stops.push(() => document.removeEventListener('visibilitychange', wake));
     if ('serviceWorker' in navigator) {
@@ -111,7 +116,7 @@ export function PhoneApp() {
   const elsewhere = refused.filter((j) => placeOf(j) !== here);
   const waiting = new Set(unsent.map(subject));
   const screens = {
-    today: () => <Today key={today} studio={view} helper={state.helper.on ? <TodayHelper studio={view} helper={state.helper} offline={state.offline} unsent={unsent.length} /> : null} />,
+    today: () => <Today studio={view} helper={state.helper.on ? <TodayHelper key={hour} studio={view} helper={state.helper} offline={state.offline} unsent={unsent.length} /> : null} />,
     works: () => <Works studio={view} waiting={waiting} />,
     work: () => <WorkScreen studio={view} id={screen.id} jobs={jobs} />,
     add: () => <Add key={screen.id} studio={view} from={screen.id} />,

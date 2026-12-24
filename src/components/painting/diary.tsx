@@ -133,7 +133,7 @@ export function Diary({ painting, desk, onGone, wide = false }: { painting: Pain
         {painting.finished_on && <Btn look="quiet" onClick={() => send({ kind: 'change', change: { type: 'painting-finish', id: painting.id, date: null } })}>Go on painting</Btn>}
         <Btn look="quiet" className="text-stone" onClick={() => setAsking('painting')}>Delete this diary</Btn>
       </div>
-      {asking === 'painting' && <Notice tone="problem"><p>Delete {painting.title} and {photos.length === 1 ? 'its photo' : `its ${photos.length} photos`}? They cannot be brought back.</p><div className="mt-2 flex gap-5"><Btn look="quiet" className="px-0" onClick={() => { onGone?.(); send({ kind: 'change', change: { type: 'painting-remove', id: painting.id } }); }}>Delete them</Btn><Btn look="quiet" className="px-0" onClick={() => setAsking(null)}>Keep them</Btn></div></Notice>}
+      {asking === 'painting' && <Notice tone="problem"><p>Delete {painting.title} and {photos.length === 1 ? 'its photo' : `its ${photos.length} photos`}? They cannot be brought back.</p><div className="mt-2 flex gap-5"><Btn look="quiet" className="px-0" onClick={() => send({ kind: 'change', change: { type: 'painting-remove', id: painting.id } }, onGone)}>Delete them</Btn><Btn look="quiet" className="px-0" onClick={() => setAsking(null)}>Keep them</Btn></div></Notice>}
     </div>
   );
 }

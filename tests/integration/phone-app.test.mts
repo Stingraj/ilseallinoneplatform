@@ -143,6 +143,18 @@ test('a reply that did not go out is refused, says so, and can be sent again', a
     assert.equal((await ilse.change(reply)).status, 200);
   });
   assert.equal((await mailTo(bob.email)).length, 1);
+  // Somebody who is not among the collectors any more: the reply is kept all the same, and the person with it.
+  for (const name of ['fay_', 'fay%']) {
+    const gone = await enquiry(name);
+    await add('contacts', { name: 'somebody else', email: `fayX-${RUN}@example.net` }); // "_" and "%" are only letters in an address
+    await ok(db.from('contacts').delete().eq('id', gone.contact_id).select());
+    assert.equal((await get('enquiries', gone.id)).contact_id, null);
+    const kept: Change = { type: 'reply', id: gone.id, replyId: randomUUID(), text: 'Good to hear from you', send: false };
+    for (let i = 0; i < 2; i++) assert.equal((await ilse.change(kept)).status, 200);
+    const after = (await ilse.data()).enquiries.find((e) => e.id === gone.id)!;
+    assert.deepEqual([after.status, after.replies.map((r) => r.text)], ['replied', ['Good to hear from you']]);
+    assert.equal((await get('contacts', String((await get('enquiries', gone.id)).contact_id))).email, gone.email);
+  }
   const own: Change = { ...reply, replyId: randomUUID(), text: 'Sent from my own mail app', send: false };
   assert.equal((await ilse.change(own)).status, 200);
   assert.equal((await mailTo(bob.email)).length, 1, 'only noted');
@@ -179,8 +191,16 @@ test('a new message reaches the owner’s phone and mailbox, and the morning not
   await at('2030-05-02T13:00:00Z');
   assert.equal((await pushes()).length, 3, 'and one the next day');
 
-  await fetch(`${GATE}/__answer/sink/fcm.googleapis.com/fcm/send/${RUN}`, { method: 'PUT', body: JSON.stringify({ status: 410, body: {} }) });
+  const answer = (status: number) => fetch(`${GATE}/__answer/sink/fcm.googleapis.com/fcm/send/${RUN}`, { method: 'PUT', body: JSON.stringify({ status, body: {} }) });
+  await answer(503);
   await at('2030-05-03T13:00:00Z');
+  await answer(201);
+  const tried = (await pushes()).length;
+  await at('2030-05-03T13:15:00Z');
+  await at('2030-05-03T13:30:00Z');
+  assert.equal((await pushes()).length, tried + 1, 'when the push service is down, the next run tries again, and then it is done');
+  await answer(410);
+  await at('2030-05-04T13:00:00Z');
   assert.equal((await ok<unknown[]>(db.from('app_devices').select('id').eq('endpoint', device.endpoint))).length, 0, 'a phone without the app is forgotten');
   await sign(device);
   assert.equal((await sign({ endpoint: device.endpoint }, 'DELETE')).status, 200);
@@ -260,9 +280,17 @@ test('the painting reminder comes at the time on the phone’s own clock, once',
     assert.equal(await pushes(), 2, 'Thursday');
     await at('2030-05-03T14:05:00Z');
     assert.equal(await pushes(), 2, 'Friday is free');
+    assert.equal((await ilse.change({ type: 'painting-times', id: 'times', on: true, days: [3, 4], at: '23:55' })).status, 200);
+    await at('2030-05-16T04:05:00Z');
+    await at('2030-05-16T04:20:00Z');
+    assert.equal(await pushes(), 3, 'five to twelve on Wednesday, looked at five past');
+    await at('2030-05-17T04:05:00Z');
+    assert.equal(await pushes(), 4, 'and Thursday’s own');
+    await at('2030-05-18T04:05:00Z');
+    assert.equal(await pushes(), 4, 'Friday has none');
     assert.equal((await ilse.change({ type: 'painting-times', id: 'times', on: false, days: [3, 4], at: '10:00' })).status, 200);
-    await at('2030-05-08T14:05:00Z');
-    assert.equal(await pushes(), 2, 'switched off');
+    await at('2030-05-22T14:05:00Z');
+    assert.equal(await pushes(), 4, 'switched off');
   } finally {
     await ilse.call('device', 'DELETE', JSON.stringify({ endpoint: device.endpoint }));
     await ilse.change({ type: 'painting-times', id: 'times', ...before });

@@ -6,7 +6,7 @@
 
 | Test | Result | Run it again |
 |---|---|---|
-| Unit tests | 119 passed | `npm test` |
+| Unit tests | 123 passed | `npm test` |
 | Integration tests | 29 passed | `npm run test:integration` (needs the local stack) |
 | Database: apply, check rules, roll back, apply again | Passed | `scripts/test-migrations.sh` |
 | Types | No errors | `npm run typecheck` |
@@ -31,6 +31,8 @@
 - **Helper in the phone app:** all three characters, choosing and renaming them, turning one with a finger, a sale, a finished task, sending it away and calling it back. Without a signal, on a phone without 3D, and with reduced motion.
 - **Painting:** as an emulated Android phone (Pixel 7) and an emulated iPhone: a new diary, photos from the camera and the library, a photo without a signal that is sent later, removing one, looking back, playing them all, finishing, deleting; painting time and both kinds of calendar; a note with a question and its answer. The same in the studio on a computer, and before the new database file has been run.
 - **Painting reminder:** at the right time on the phone's own clock, once a day, not hours later, not on other days. Against a stand-in for the push service.
+- **Faults found by reviewing the phone app and the new studio pages:** 14 in a first review, 6 in a second one that looked at the corrections, and 2 while testing. Among them: a photo that could get lost when coming back from the camera, a reply that was reported as sent although an older wording had gone out, data that could stay on the phone after signing out, an app that refused every change after the phone had closed its database, and a link to a page that does not exist. All are fixed. They were tried in a browser, most of them first on the old version to see them happen: coming back from the camera, a browser that keeps nothing, a full phone, signing out during an update and without a signal, a price changed on the computer meanwhile, saving while a photo is straightened, a diary that cannot be deleted, the app left open overnight, and a push service that is down.
+- **Sales, invoices and the status of a work:** a reservation that gets an invoice, is cancelled, is paid after all, or is removed; two buyers for one work. A sold work never goes back on sale because of another buyer's entry.
 - **Passwords:** a forgotten password by email, a new one, the old devices signed out.
 
 ## What was not tested

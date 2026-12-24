@@ -5,9 +5,10 @@ import { ChevronRight, Share, SquarePlus } from 'lucide-react';
 import { moment } from '@/lib/app/format';
 import { isApple, isInstalled, pushState, turnOff, turnOn, type PushState } from '@/lib/app/push-client';
 import { CHARACTERS, portraitOf } from '@/lib/app/characters';
-import { forget, waiting, type State } from '@/lib/app/store';
+import { forget, left, waiting, type State } from '@/lib/app/store';
 import type { Snapshot } from '@/lib/app/types';
 import { createClient } from '@/lib/supabase/client';
+import { endSession } from '@/lib/supabase/sign-out';
 import { Btn, Heading, Notice, Title, Toggle } from './ui';
 
 /* Android offers to install the app once, early. The offer is kept until somebody asks for it. */
@@ -74,8 +75,11 @@ export function More({ studio, helper }: { studio: Snapshot; helper: State['help
     if (n && !sure) { setLost(n); return; }
     setLeaving(true);
     await forget(); // before the session ends: it also signs this phone off from notifications
-    await createClient().auth.signOut({ scope: 'local' }).catch(() => undefined);
-    window.location.href = '/login?next=/app';
+    await endSession(createClient(), 'local');
+    left();
+    // Without a signal the sign-in page cannot be opened. The door of the app is shown until there is one.
+    const next = () => { window.location.href = '/login?next=/app'; };
+    if (navigator.onLine) next(); else window.addEventListener('online', next, { once: true });
   }
   return (
     <div className="space-y-9 pt-2">

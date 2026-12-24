@@ -80,9 +80,10 @@ test('the morning note says what matters, and nothing when there is nothing', ()
 });
 
 test('the notification keys come from the secret, stay the same and fit together', () => {
-  const before = process.env.MARKETING_SECRET;
+  const [before, service] = [process.env.MARKETING_SECRET, process.env.SUPABASE_SERVICE_ROLE_KEY];
   try {
     delete process.env.MARKETING_SECRET;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY; // stands in for the secret when there is none
     assert.equal(appPushKeys(), null);
     process.env.MARKETING_SECRET = 'a-secret-only-for-this-test-0123456789';
     const keys = appPushKeys()!;
@@ -92,7 +93,7 @@ test('the notification keys come from the secret, stay the same and fit together
     assert.equal(pair.getPublicKey().toString('base64url'), keys.publicKey);
     process.env.MARKETING_SECRET = 'another-secret-only-for-this-test-01234';
     assert.notEqual(appPushKeys()!.publicKey, keys.publicKey);
-  } finally { if (before === undefined) delete process.env.MARKETING_SECRET; else process.env.MARKETING_SECRET = before; }
+  } finally { if (before === undefined) delete process.env.MARKETING_SECRET; else process.env.MARKETING_SECRET = before; if (service !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = service; }
 });
 
 test('the server calls only the push services of the browser makers', () => {

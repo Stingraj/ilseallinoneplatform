@@ -18,7 +18,7 @@ export function ReplyBox({ id, name, email, subject, from }: { id: string; name:
   const [text, setText] = useState('');
   const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
-  // One number per attempt that got no answer: the studio then knows it is the same reply.
+  // After an attempt that got no answer the number stays, so the studio knows it is the same reply. Another text is another reply.
   const [number, setNumber] = useState('');
 
   async function save(send: boolean) {
@@ -39,7 +39,7 @@ export function ReplyBox({ id, name, email, subject, from }: { id: string; name:
   if (!open) return <Button type="button" size="sm" className="mt-4 bg-slate-900 text-white" onClick={() => setOpen(true)}>Reply</Button>;
   return (
     <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); if (from && text.trim()) void save(true); }}>
-      <Textarea aria-label={`Reply to ${name}`} value={text} onChange={(e) => { setText(e.target.value); setAsked(false); }} rows={5} maxLength={10000} autoFocus />
+      <Textarea aria-label={`Reply to ${name}`} value={text} onChange={(e) => { setText(e.target.value); setAsked(false); setNumber(''); }} disabled={busy} rows={5} maxLength={10000} autoFocus />
       <div className="flex flex-wrap items-center gap-2">
         {from ? <Button type="submit" size="sm" disabled={busy || !text.trim()}>{busy ? 'Sending' : 'Send'}</Button>
           : asked ? <Button type="button" size="sm" disabled={busy} onClick={() => void save(false)}>I sent it: note it here</Button>

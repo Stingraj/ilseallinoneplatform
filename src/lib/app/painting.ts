@@ -46,8 +46,15 @@ export function nextTime(t: PaintingTimes, now = new Date()): Date | null {
   }
   return null;
 }
-/** Whether it is painting time where the clock shows this. */
-export const isTime = (t: PaintingTimes, weekday: number, minute: number) => t.on && t.days.includes(weekday) && minute >= minutes(t.at) && minute < Math.min(minutes(t.at) + LATE, 1440);
+/** Whether it is painting time where the clock shows this. 0: it began today. 1: it began yesterday, shortly before midnight. */
+export function began(t: PaintingTimes, weekday: number, minute: number): 0 | 1 | null {
+  if (!t.on) return null;
+  const late = minute - minutes(t.at);
+  if (t.days.includes(weekday) && late >= 0 && late < LATE) return 0;
+  return t.days.includes((weekday + 6) % 7) && late + 1440 < LATE ? 1 : null;
+}
+export const isTime = (t: PaintingTimes, weekday: number, minute: number) => began(t, weekday, minute) !== null;
+export const dayBefore = (day: string) => new Date(at(day) - DAY).toISOString().slice(0, 10);
 
 const stamp = (d: Date) => `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}T${two(d.getHours())}${two(d.getMinutes())}00`;
 const rule = (days: number[]) => `FREQ=WEEKLY;BYDAY=${WEEK.filter((d) => days.includes(d)).map((d) => CODES[d]).join(',')}`;

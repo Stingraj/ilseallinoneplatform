@@ -24,6 +24,9 @@ export function readDraft(d: Draft): { fields: WorkFields } | { problems: Partia
   return { fields: { title: d.title.trim() || 'Untitled', dimensions: text(d.dimensions), medium: text(d.medium), location: text(d.location), year, price, currency: d.currency.trim().toUpperCase(), status: d.status, is_public: d.is_public, is_price_visible: d.is_price_visible } };
 }
 
+/** Only what somebody changed in the form, so that what was changed elsewhere meanwhile stays. */
+export const changedFields = (began: Draft, now: Draft, fields: WorkFields) => Object.fromEntries(Object.entries(fields).filter(([key]) => began[key as keyof Draft] !== now[key as keyof Draft])) as Partial<WorkFields>;
+
 export function StatusPicker({ value, onChange }: { value: Status; onChange: (status: Status) => void }) {
   const name = useId();
   return (

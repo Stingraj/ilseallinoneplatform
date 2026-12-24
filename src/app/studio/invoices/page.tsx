@@ -45,7 +45,7 @@ export default async function InvoicesPage() {
           ) : (
             <ul className="space-y-3">
               {(invoices.data ?? []).map((invoice) => (
-                <li key={invoice.id} className="studio-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <li key={invoice.id} id={invoice.id} className="studio-card flex scroll-mt-24 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="font-semibold text-slate-900">{invoice.invoice_number}</p>
                     <p className="text-xs text-slate-400">

@@ -17,7 +17,7 @@ export interface State {
   jobs: Job[];
   /** The two together: what every screen shows. */
   view: Snapshot | null;
-  session: 'ok' | 'signed-out' | 'refused';
+  session: 'ok' | 'signed-out' | 'refused' | 'leaving';
   busy: boolean;
   /** The last attempt did not reach the studio. */
   offline: boolean;
@@ -43,13 +43,21 @@ function set(values: Partial<State>) {
 /* ── The phone's database ───────────────────────────────────────────────────────────────────────────── */
 
 let opened: Promise<IDBDatabase> | null = null;
+/** Whether this browser lets the app keep anything, as the first try showed. If not, everything lives only as long as the page. */
+let keeps: boolean | null = null;
+/** Somebody signed out. From here on this page writes nothing any more, whatever is still under way. */
+let over = false;
+function end(session: 'leaving' | 'signed-out') { over = true; clearTimeout(timer); set({ ...initial, ready: true, session }); }
+
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise((resolve, reject) => {
     const request = indexedDB.open(NAME, 1);
     request.onupgradeneeded = () => { request.result.createObjectStore('memory'); request.result.createObjectStore('jobs', { keyPath: 'key' }); };
     request.onsuccess = () => {
       // Signing out deletes the database, also when a second window has it open.
-      request.result.onversionchange = () => { request.result.close(); opened = null; };
+      request.result.onversionchange = (e) => { request.result.close(); opened = null; if (e.newVersion === null) end('signed-out'); };
+      // iPhones close it by themselves while the app is in the background.
+      request.result.onclose = () => { opened = null; };
       resolve(request.result);
     };
     request.onerror = () => reject(request.error);
@@ -57,8 +65,17 @@ function open(): Promise<IDBDatabase> {
   opened.catch(() => { opened = null; });
   return opened;
 }
-async function db<T>(store: 'memory' | 'jobs', mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const transaction = (await open()).transaction(store, mode);
+class Over extends Error {}
+/** undefined: this browser keeps nothing. */
+async function db<T>(store: 'memory' | 'jobs', mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
+  if (over) throw new Over();
+  if (keeps === false) return undefined;
+  let database: IDBDatabase;
+  try { database = await open(); keeps ??= true; } catch (error) { if (keeps) throw error; keeps = false; return undefined; }
+  if (over) { database.close(); throw new Over(); }
+  let transaction: IDBTransaction;
+  // Closed without a word: the first use after that fails, and a new connection works.
+  try { transaction = database.transaction(store, mode); } catch { opened = null; transaction = (await open()).transaction(store, mode); }
   const request = work(transaction.objectStore(store));
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve(request.result);
@@ -67,7 +84,7 @@ async function db<T>(store: 'memory' | 'jobs', mode: IDBTransactionMode, work: (
 }
 export const remember = (key: string, value: unknown) => db('memory', 'readwrite', (s) => s.put(value, key));
 export const recall = <T,>(key: string) => db<T | undefined>('memory', 'readonly', (s) => s.get(key) as IDBRequest<T | undefined>);
-const readJobs = async () => (await db<Job[]>('jobs', 'readonly', (s) => s.getAll())).sort((a, b) => a.key.localeCompare(b.key));
+const readJobs = async () => (await db<Job[]>('jobs', 'readonly', (s) => s.getAll()))?.sort((a, b) => a.key.localeCompare(b.key)) ?? state.jobs;
 
 /* ── Pictures that are still only here ──────────────────────────────────────────────────────────────── */
 
@@ -111,6 +128,7 @@ export async function change(input: NewJob): Promise<Job> {
   const job = { ...input, at: at.toISOString(), key: `${at.toISOString()}-${String(count++).padStart(4, '0')}` } as Job;
   await db('jobs', 'readwrite', (s) => s.put(job));
   if (!state.jobs.some((j) => j.key === job.key)) set({ jobs: [...state.jobs, job] });
+  if (state.problem === FULL) set({ problem: null }); // there is room again
   told.forEach((listener) => listener(job));
   void sync();
   return job;
@@ -118,6 +136,12 @@ export async function change(input: NewJob): Promise<Job> {
 const told = new Set<(job: Job) => void>();
 /** Hears of every change that is made here, as soon as the phone has it. */
 export const onChange = (listener: (job: Job) => void) => { told.add(listener); return () => { told.delete(listener); }; };
+
+const FULL = 'Your phone could not store this. Free up some space and try again.';
+/** The same for a button that has no place for a message: it says so at the top. Tells whether it worked. */
+export async function attempt(input: NewJob): Promise<boolean> {
+  try { await change(input); return true; } catch { set({ problem: FULL }); window.scrollTo(0, 0); return false; }
+}
 
 /** Another character, another name, or none at all. Only this phone knows. */
 export function setHelper(values: Partial<Helper>) {
@@ -154,7 +178,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<{ status: numb
   try {
     response = await fetch(path, { ...init, headers: { ...init?.headers, ...(state.saved ? { 'x-studio-user': state.saved.user.id } : {}) }, cache: 'no-store', signal: AbortSignal.timeout(init?.method === 'POST' ? 60_000 : 20_000) });
     data = (await response.json()) as T;
-  } catch { throw new Unreachable(); } // also hotel WiFi that answers with a page of its own
+  } catch { if (over) throw new Ended(); throw new Unreachable(); } // also hotel WiFi that answers with a page of its own
+  if (over) throw new Ended();
   if (response.status === 409) {
     // Somebody else signed in on this phone. Nothing of the person before may stay, or be sent in their name.
     await db('jobs', 'readwrite', (s) => s.clear());
@@ -202,8 +227,8 @@ async function round(): Promise<void> {
   }
   const { status, data } = await call<Snapshot & Answer>('/api/app/data');
   if (status !== 200) { set({ problem: data.error ?? null }); throw new Unreachable(); }
+  set({ saved: data, session: 'ok', problem: keeps ? null : NOTHING_KEPT });
   await remember('snapshot', data);
-  set({ saved: data, session: 'ok', problem: null });
   keep(data);
 }
 
@@ -211,6 +236,7 @@ let running: Promise<void> | null = null;
 let timer = 0;
 /** Sends what is waiting and fetches what is new. Calls during a run share it; anything added meanwhile gets another. */
 export function sync(): Promise<void> {
+  if (over) return Promise.resolve();
   running ??= (async () => {
     clearTimeout(timer);
     set({ busy: true });
@@ -220,10 +246,11 @@ export function sync(): Promise<void> {
       await (navigator.locks ? navigator.locks.request('ilse-studio-sync', async () => { set({ jobs: await readJobs() }); await work(); }) : work());
       set({ offline: false });
     } catch (error) {
+      if (over) return;
       if (error instanceof Unreachable) set({ offline: true });
       else if (!(error instanceof Ended)) { console.error(error); set({ problem: 'This phone could not save the latest changes. Free up some storage and open the app again.' }); }
       if (!(error instanceof Ended)) timer = window.setTimeout(() => { if (document.visibilityState === 'visible') void sync(); }, 30_000);
-    } finally { running = null; set({ busy: false }); }
+    } finally { running = null; if (!over) set({ busy: false }); }
   })();
   return running;
 }
@@ -239,39 +266,54 @@ function keep(snapshot: Snapshot) {
 /** After something was loaded that the app did not start with, such as the 3D character. */
 export const keepNow = () => { if (state.saved && !state.offline) keep(state.saved); };
 
+const NOTHING_KEPT = 'This browser does not let the app keep anything, for example in a private window. It works only with a signal, and only while this page is open.';
 /** For a copy that an older version of the app has kept. */
 const NOTHING_PAINTED = { paintings: [], times: NO_TIMES, notes: [] };
 
 export async function start(): Promise<() => void> {
-  try { const saved = await recall<Snapshot>('snapshot'); set({ saved: saved ? { ...NOTHING_PAINTED, ...saved } : null, jobs: await readJobs(), helper: { ...initial.helper, ...(await recall<Helper>('helper')) }, ready: true }); } catch { set({ ready: true, problem: 'This browser does not let the app keep anything, for example in a private window. It works only with a signal.' }); }
+  // A page that somebody signed out from can come back with the browser's back button.
+  const back = (e: PageTransitionEvent) => { if (e.persisted && over) window.location.reload(); };
+  window.addEventListener('pageshow', back);
+  try {
+    const saved = await recall<Snapshot>('snapshot');
+    set({ saved: saved ? { ...NOTHING_PAINTED, ...saved } : null, jobs: await readJobs(), helper: { ...initial.helper, ...(await recall<Helper>('helper')) }, ready: true, problem: keeps ? null : NOTHING_KEPT });
+  } catch (error) { if (!(error instanceof Over)) set({ ready: true, problem: NOTHING_KEPT }); }
   const again = () => { if (document.visibilityState === 'visible') void sync(); };
   window.addEventListener('online', again);
   document.addEventListener('visibilitychange', again);
   void sync();
-  return () => { window.removeEventListener('online', again); document.removeEventListener('visibilitychange', again); };
+  return () => { window.removeEventListener('online', again); document.removeEventListener('visibilitychange', again); window.removeEventListener('pageshow', back); };
 }
 
 /** How many changes would be lost by signing out now. */
 export async function waiting(): Promise<number> {
+  if (keeps === false) return state.jobs.length;
   try { return (await indexedDB.databases?.())?.some((d) => d.name === NAME) === false ? 0 : (await readJobs()).length; } catch { return 0; }
 }
 
-/** Leaves nothing of the studio on this phone: called when signing out, in the app and in the studio. */
+/** Leaves nothing of the studio on this phone: called when signing out, in the app and in the studio. What is private goes first. */
 export async function forget(): Promise<void> {
-  try {
-    const registration = await navigator.serviceWorker?.getRegistration('/app');
-    const subscription = await registration?.pushManager?.getSubscription();
-    if (subscription) {
-      await fetch('/api/app/device', { method: 'DELETE', body: JSON.stringify({ endpoint: subscription.endpoint }), signal: AbortSignal.timeout(5000) }).catch(() => undefined);
-      await subscription.unsubscribe();
-    }
-  } catch { /* the rest still has to go */ }
-  try { for (const name of await caches.keys()) if (name.startsWith('ilse-')) await caches.delete(name); } catch { /* not kept here */ }
+  end('leaving'); // before anything else, so that nothing that is still under way writes it back
   try {
     const database = await opened;
-    database?.close();
+    if (database) { database.onversionchange = null; database.close(); }
     opened = null;
     await new Promise<void>((resolve) => { const r = indexedDB.deleteDatabase(NAME); r.onsuccess = r.onerror = r.onblocked = () => resolve(); });
   } catch { /* nothing was kept */ }
-  set({ ...initial, ready: true });
+  const registration = await navigator.serviceWorker?.getRegistration('/app').catch(() => undefined);
+  try {
+    // The service worker may be fetching pictures at this moment: it has to stop before the caches go.
+    const worker = registration?.active;
+    if (worker) await new Promise<void>((done) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => done(); setTimeout(done, 1500); worker.postMessage({ type: 'forget' }, [port2]); });
+    for (const name of await caches.keys()) if (name.startsWith('ilse-')) await caches.delete(name);
+  } catch { /* not kept here */ }
+  try {
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (subscription) {
+      if (navigator.onLine) await fetch('/api/app/device', { method: 'DELETE', body: JSON.stringify({ endpoint: subscription.endpoint }), signal: AbortSignal.timeout(5000) }).catch(() => undefined);
+      await subscription.unsubscribe();
+    }
+  } catch { /* the phone gets no more notifications once its sign-up is found to be gone */ }
 }
+/** After the session has ended too. Until then the app says that it is signing out, and offers nothing else. */
+export const left = () => set({ session: 'signed-out' });

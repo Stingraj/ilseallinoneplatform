@@ -4,7 +4,7 @@ import { must, service, siteUrl } from '../marketing/db.ts';
 import { ProviderError } from '../marketing/http.ts';
 import { sendPush } from '../marketing/providers/messaging.ts';
 import { sendFromStudio, studioMail } from './mail.ts';
-import { dayNumber, isTime } from './painting.ts';
+import { began, dayBefore, dayNumber } from './painting.ts';
 import { appPushKeys } from './push-keys.ts';
 
 /** Notifications to the owner's own phone. Customers' notifications are a different thing: they belong to a workspace. */
@@ -26,18 +26,19 @@ async function ownerDevices(): Promise<Device[]> {
   return devices.filter((d) => owners.has(d.user_id));
 }
 
-async function push(devices: Device[], note: Note): Promise<number> {
+/** failed: phones whose push service did not answer or was busy. Trying again later makes sense. */
+async function push(devices: Device[], note: Note): Promise<{ sent: number; failed: number }> {
   const keys = appPushKeys();
-  if (!keys) return 0;
+  if (!keys) return { sent: 0, failed: 0 };
   const contact = siteUrl().startsWith('https://') ? siteUrl() : 'studio@example.com';
   const results = await Promise.all(devices.map(async (device) => {
-    try { await sendPush({ ...keys, contact }, device, note); return true; } catch (error) {
-      if (error instanceof ProviderError && error.gone) await service().from('app_devices').delete().eq('id', device.id);
-      else console.error('Phone notification', error instanceof Error ? error.message : error);
-      return false;
+    try { await sendPush({ ...keys, contact }, device, note); return 'sent'; } catch (error) {
+      if (error instanceof ProviderError && error.gone) { await service().from('app_devices').delete().eq('id', device.id); return 'gone'; }
+      console.error('Phone notification', error instanceof Error ? error.message : error);
+      return error instanceof ProviderError && error.permanent ? 'refused' : 'failed';
     }
   }));
-  return results.filter(Boolean).length;
+  return { sent: results.filter((r) => r === 'sent').length, failed: results.filter((r) => r === 'failed').length };
 }
 
 /** Tells the owner about a new message from the website, on their phone and by email. Never stops the message itself from being stored. */
@@ -68,6 +69,23 @@ export function localTime(timezone: string, now = new Date()): { day: string; ho
   return { day, hour: Number(get('hour')), minute: Number(get('hour')) * 60 + Number(get('minute')), weekday: new Date(`${day}T00:00:00Z`).getUTCDay() };
 }
 
+/**
+ * Sends a note of the day to one phone, once. Whoever writes the day first sends it, also when two runs overlap. When the
+ * push service is busy or cannot be reached, the earlier day is put back, so that the next run tries again.
+ */
+async function onceADay(device: Device, mark: 'reminded_on' | 'painting_on', before: string | null, day: string, write: () => Promise<Note | null>): Promise<number> {
+  const mine = await must<unknown[]>(service().from('app_devices').update({ [mark]: day }).eq('id', device.id).or(`${mark}.is.null,${mark}.lt.${day}`).select('id'));
+  if (!mine.length) return 0;
+  const again = async () => { await service().from('app_devices').update({ [mark]: before }).eq('id', device.id).eq(mark, day); };
+  try {
+    const note = await write();
+    if (!note) return 0;
+    const { sent, failed } = await push([device], note);
+    if (failed) await again();
+    return sent;
+  } catch (error) { await again(); throw error; }
+}
+
 export function morningNote(titles: string[], waiting: number): Note | null {
   const messages = waiting ? `${waiting} ${waiting === 1 ? 'message is' : 'messages are'} waiting for an answer.` : '';
   if (!titles.length) return messages ? { title: 'Good morning', body: messages, url: '/app#messages', tag: 'morning' } : null;
@@ -87,14 +105,12 @@ export async function remindOwners(now = new Date()): Promise<number> {
   let sent = 0;
   for (const device of devices) {
     const { day } = localTime(device.timezone, now);
-    // Whoever writes the day first sends the note, also when two runs overlap.
-    const mine = await must<unknown[]>(service().from('app_devices').update({ reminded_on: day }).eq('id', device.id).or(`reminded_on.is.null,reminded_on.lt.${day}`).select('id'));
-    if (!mine.length) continue;
-    const tasks = await must<{ title: string }[]>(service().from('reminders').select('title').eq('status', 'pending').lte('due_date', day).order('due_date').limit(100));
-    const { count, error } = await service().from('enquiries').select('id', { count: 'exact', head: true }).eq('status', 'new');
-    if (error) throw new Error(error.message);
-    const note = morningNote(tasks.map((t) => t.title), count ?? 0);
-    if (note) sent += await push([device], note);
+    sent += await onceADay(device, 'reminded_on', device.reminded_on, day, async () => {
+      const tasks = await must<{ title: string }[]>(service().from('reminders').select('title').eq('status', 'pending').lte('due_date', day).order('due_date').limit(100));
+      const { count, error } = await service().from('enquiries').select('id', { count: 'exact', head: true }).eq('status', 'new');
+      if (error) throw new Error(error.message);
+      return morningNote(tasks.map((t) => t.title), count ?? 0);
+    });
   }
   return sent;
 }
@@ -109,22 +125,27 @@ export function paintingNote(painting: { title: string; day: number; days: numbe
 
 /** At the painting time, on the clock of each phone. The worker runs every 15 minutes, so it can come a little late. */
 export async function callPainters(now = new Date()): Promise<number> {
-  let devices: (Device & { painting_on: string | null })[];
+  let devices: (Device & { painting_on: string | null; day: string })[];
   try {
     const [times] = await must<{ is_on: boolean; days: number[]; at: string }[]>(service().from('painting_times').select('is_on, days, at').eq('is_on', true).limit(1));
     if (!times) return 0;
     const plan = { on: times.is_on, days: times.days, at: times.at.slice(0, 5) };
-    const marks = new Map((await must<{ id: string; painting_on: string | null; timezone: string }[]>(service().from('app_devices').select('id, painting_on, timezone').limit(50))).filter((d) => { const t = localTime(d.timezone, now); return isTime(plan, t.weekday, t.minute) && (!d.painting_on || d.painting_on < t.day); }).map((d) => [d.id, d.painting_on]));
-    if (!marks.size) return 0;
-    devices = (await ownerDevices()).filter((d) => marks.has(d.id)).map((d) => ({ ...d, painting_on: marks.get(d.id)! }));
+    const called = (await must<{ id: string; painting_on: string | null; timezone: string }[]>(service().from('app_devices').select('id, painting_on, timezone').limit(50))).flatMap(({ id, painting_on, timezone }) => {
+      const t = localTime(timezone, now);
+      const ago = began(plan, t.weekday, t.minute);
+      // The day it began counts, so a time just before midnight is not taken for the next day's.
+      const day = ago ? dayBefore(t.day) : t.day;
+      return ago === null || (painting_on && painting_on >= day) ? [] : [{ id, painting_on, day }];
+    });
+    if (!called.length) return 0;
+    devices = (await ownerDevices()).flatMap((d) => { const call = called.find((c) => c.id === d.id); return call ? [{ ...d, ...call }] : []; });
   } catch (error) { if (missing(error)) return 0; throw error; }
   let sent = 0;
   for (const device of devices) {
-    const { day } = localTime(device.timezone, now);
-    const mine = await must<unknown[]>(service().from('app_devices').update({ painting_on: day }).eq('id', device.id).or(`painting_on.is.null,painting_on.lt.${day}`).select('id'));
-    if (!mine.length) continue;
-    const [painting] = await must<{ title: string; started_on: string; days: number }[]>(service().from('painting_diary').select('title, started_on, days').is('finished_on', null).order('created_at', { ascending: false }).limit(1));
-    sent += await push([device], paintingNote(painting ? { title: painting.title, day: Math.max(1, dayNumber(painting, day)), days: painting.days } : null));
+    sent += await onceADay(device, 'painting_on', device.painting_on, device.day, async () => {
+      const [painting] = await must<{ title: string; started_on: string; days: number }[]>(service().from('painting_diary').select('title, started_on, days').is('finished_on', null).order('created_at', { ascending: false }).limit(1));
+      return paintingNote(painting ? { title: painting.title, day: Math.max(1, dayNumber(painting, device.day)), days: painting.days } : null);
+    });
   }
   return sent;
 }

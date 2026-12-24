@@ -162,7 +162,7 @@ export default function NewArtworkPage() {
                     : 'border-slate-200 hover:border-slate-300 bg-slate-50/50'
                 }`}
               >
-                <input {...getInputProps()} />
+                <input {...getInputProps({ 'aria-label': 'Photo of the artwork' })} />
                 <Upload className="w-8 h-8 text-slate-400 mx-auto mb-3" />
                 <p className="text-sm font-semibold text-slate-700">
                   Drop image here or click to upload
@@ -345,7 +345,7 @@ export default function NewArtworkPage() {
                 value={formData.status}
                 onValueChange={(val) => setFormData({ ...formData, status: val })}
               >
-                <SelectTrigger className="bg-white border-slate-200 focus:border-slate-400">
+                <SelectTrigger id="status" className="bg-white border-slate-200 focus:border-slate-400">
                   <SelectValue placeholder="Select Status" />
                 </SelectTrigger>
                 <SelectContent>

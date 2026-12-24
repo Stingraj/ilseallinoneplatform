@@ -3,6 +3,34 @@
 import { revalidatePath } from 'next/cache';
 import { getOwnerClient } from '@/lib/auth/require-owner';
 import { invoiceTotals, nextInvoiceNumber } from '@/lib/invoices/totals';
+import { settleArtwork } from '@/lib/studio/sales';
+
+type Client = NonNullable<Awaited<ReturnType<typeof getOwnerClient>>['client']>;
+
+/**
+ * An invoice moves its sale along, and the sale its artwork: sent and paid count as sold. When the only invoice is
+ * cancelled before it was paid, the work is held for the buyer again. It is not offered to others without asking.
+ */
+async function followInvoice(client: Client, saleId: string, invoice: string): Promise<string | null> {
+  const { data: sale, error } = await client.from('sales').select('artwork_id, status').eq('id', saleId).maybeSingle();
+  if (error || !sale) return error?.message ?? null;
+  const open = ['lead', 'reserved'].includes(sale.status ?? '');
+  let next: string | null = null;
+  if (invoice === 'paid') { if (open || sale.status === 'invoice_sent') next = 'paid'; } else if (invoice === 'cancelled') {
+    if (sale.status !== 'invoice_sent') return null;
+    const others = await client.from('invoices').select('id', { count: 'exact', head: true }).eq('sale_id', saleId).neq('status', 'cancelled');
+    if (others.error) return others.error.message;
+    if (!others.count) next = 'reserved';
+  } else if (open) next = 'invoice_sent';
+  if (!next) return null;
+  const { error: saleError } = await client.from('sales').update({ status: next }).eq('id', saleId);
+  if (saleError) return saleError.message;
+  const problem = sale.artwork_id ? await settleArtwork(client, sale.artwork_id, sale.status) : null;
+  revalidatePath('/studio/sales');
+  revalidatePath('/studio/archive');
+  revalidatePath('/', 'layout');
+  return problem;
+}
 
 export async function createInvoiceFromSaleAction(formData: FormData) {
   const { client, error } = await getOwnerClient();
@@ -69,7 +97,9 @@ export async function createInvoiceFromSaleAction(formData: FormData) {
       .single();
     if (!insertError) {
       await client.from('invoice_items').insert(lines.map((line, index) => ({ ...line, invoice_id: invoice.id, artwork_id: index === 0 ? artwork?.id ?? null : null, sort_order: index })));
-      await client.from('sales').update({ status: 'invoice_sent', contact_id: contact?.id ?? sale.contact_id ?? null }).eq('id', sale.id).eq('status', 'lead');
+      await client.from('sales').update({ contact_id: contact?.id ?? sale.contact_id ?? null }).eq('id', sale.id);
+      const problem = await followInvoice(client, sale.id, 'unpaid');
+      if (problem) console.error('Invoice made, but its sale was not updated', problem);
       revalidatePath('/studio/invoices');
       return { success: true, id: invoice.id };
     }
@@ -83,8 +113,10 @@ export async function setInvoiceStatusAction(id: string, status: string) {
   const { client, error } = await getOwnerClient();
   if (!client) return { success: false, error };
   if (!['unpaid', 'paid', 'overdue', 'cancelled'].includes(status)) return { success: false, error: 'Unknown status' };
-  const { error: updateError } = await client.from('invoices').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+  const { data: invoice, error: updateError } = await client.from('invoices').update({ status, updated_at: new Date().toISOString() }).eq('id', id).select('sale_id').maybeSingle();
   if (updateError) return { success: false, error: updateError.message };
+  const problem = invoice?.sale_id ? await followInvoice(client, invoice.sale_id, status) : null;
+  if (problem) return { success: false, error: problem };
   revalidatePath('/studio/invoices');
   return { success: true };
 }

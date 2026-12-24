@@ -4,14 +4,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Search, Share2, X } from 'lucide-react';
 import { localDay, money, parsePrice } from '@/lib/app/format';
 import { subject, type Job } from '@/lib/app/jobs';
-import { change, discard, pictureOf, retry } from '@/lib/app/store';
+import { attempt, discard, pictureOf, retry } from '@/lib/app/store';
 import { publicLink } from '@/lib/app/link';
 import { HIDDEN_STATUSES, type Snapshot, type Work, type WorkFields } from '@/lib/app/types';
 import { cn } from '@/lib/utils';
 import { back } from './nav';
 import { PhotoPicker } from './photo';
-import { Btn, button, Field, Heading, input, Notice, Picture, StatusMark, Title } from './ui';
-import { draftOf, readDraft, StatusPicker, WorkForm, type Draft } from './work-fields';
+import { Btn, button, Field, Heading, input, Notice, Picture, StatusMark, Title, useOne } from './ui';
+import { changedFields, draftOf, readDraft, StatusPicker, WorkForm, type Draft } from './work-fields';
 
 export const BackButton = ({ to, label }: { to: string; label: string }) => <button type="button" onClick={() => back(to)} className="-ml-2 inline-flex min-h-12 items-center gap-2 px-2 text-[17px]"><ArrowLeft className="h-5 w-5" aria-hidden />{label}</button>;
 
@@ -108,20 +108,21 @@ function Sale({ work, onDone }: { work: Work; onDone: () => void }) {
   const [buyer, setBuyer] = useState('');
   const [date, setDate] = useState(localDay());
   const [problem, setProblem] = useState<string | null>(null);
-  const record = () => {
+  const one = useOne();
+  const record = () => one(async () => {
     const amount = parsePrice(price);
     if (amount === null || Number.isNaN(amount)) { setProblem('Write the price as a number, such as 1900.'); return; }
-    void change({ kind: 'change', change: { type: 'sold', id: work.id, saleId: crypto.randomUUID(), price: amount, buyer: buyer.trim() || null, date: date || localDay() } });
-    onDone();
-  };
+    if (await attempt({ kind: 'change', change: { type: 'sold', id: work.id, saleId: crypto.randomUUID(), price: amount, buyer: buyer.trim() || null, date: date || localDay() } })) onDone();
+  });
+  const mark = () => one(async () => { if (await attempt({ kind: 'change', change: { type: 'work', id: work.id, fields: { status: 'Sold' } } })) onDone(); });
   return (
-    <form className="space-y-4 rounded-lg bg-[#F6F4F1] p-4" onSubmit={(e) => { e.preventDefault(); record(); }}>
+    <form className="space-y-4 rounded-lg bg-[#F6F4F1] p-4" onSubmit={(e) => { e.preventDefault(); void record(); }}>
       <Heading>Sold!</Heading>
       <Field label={`Sold for (${work.currency || 'USD'})`} value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" error={problem} />
       <Field label="Who bought it?" value={buyer} onChange={(e) => setBuyer(e.target.value)} maxLength={200} autoComplete="off" />
       <Field label="When?" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       <Btn type="submit" look="main" className="w-full">Record the sale</Btn>
-      <div className="flex justify-between"><Btn look="quiet" onClick={() => { void change({ kind: 'change', change: { type: 'work', id: work.id, fields: { status: 'Sold' } } }); onDone(); }}>Only mark it as sold</Btn><Btn look="quiet" onClick={onDone}>Cancel</Btn></div>
+      <div className="flex justify-between"><Btn look="quiet" onClick={() => void mark()}>Only mark it as sold</Btn><Btn look="quiet" onClick={onDone}>Cancel</Btn></div>
     </form>
   );
 }
@@ -135,23 +136,29 @@ export function WorkScreen({ studio, id, jobs }: { studio: Snapshot; id: string;
 function OpenWork({ work, studio, jobs }: { work: Work; studio: Snapshot; jobs: Job[] }) {
   const [mode, setMode] = useState<'look' | 'edit' | 'photo' | 'sale'>('look');
   const [draft, setDraft] = useState<Draft>(() => draftOf(work));
+  /** What the form began with. The work itself can change behind it, on the computer. */
+  const [began, setBegan] = useState(draft);
   const [problems, setProblems] = useState<Partial<Record<keyof Draft, string>>>({});
   const [photo, setPhoto] = useState<Blob | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const one = useOne();
   const [note, setNote] = useState<string | null>(null);
   const waiting = jobs.some((j) => !j.error && subject(j) === work.id);
   const onSite = work.is_public && !HIDDEN_STATUSES.includes(work.status);
-  const update = (fields: Partial<WorkFields>) => change({ kind: 'change', change: { type: 'work', id: work.id, fields } });
+  const update = (fields: Partial<WorkFields>) => attempt({ kind: 'change', change: { type: 'work', id: work.id, fields } });
 
   async function save() {
     const read = readDraft(draft);
     if ('problems' in read) { setProblems(read.problems); return; }
-    const before = readDraft(draftOf(work));
-    // Only what was changed here, so that a change made on the computer meanwhile stays.
-    const fields = Object.fromEntries(Object.entries(read.fields).filter(([key, value]) => !('fields' in before) || before.fields[key as keyof WorkFields] !== value)) as Partial<WorkFields>;
-    if (Object.keys(fields).length) await update(fields);
+    const fields = changedFields(began, draft, read.fields);
+    if (Object.keys(fields).length && !(await update(fields))) return;
     setMode('look');
     window.scrollTo(0, 0);
   }
+
+  const savePhoto = () => one(async () => {
+    if (photo && !preparing && await attempt({ kind: 'work', id: work.id, fields: null, photoId: crypto.randomUUID(), photo: await photo.arrayBuffer() })) { setPhoto(null); setMode('look'); }
+  });
 
   async function share() {
     setNote(null);
@@ -171,7 +178,7 @@ function OpenWork({ work, studio, jobs }: { work: Work; studio: Snapshot; jobs: 
   }
 
   if (mode === 'edit') return (
-    <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+    <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); void one(save); }}>
       <Title className="pt-2">Change {work.title}</Title>
       <WorkForm draft={draft} set={(v) => setDraft((d) => ({ ...d, ...v }))} problems={problems} works={studio.works} status={false} />
       <div className="flex gap-3"><Btn type="submit" look="main" className="flex-1">Save</Btn><Btn look="quiet" onClick={() => setMode('look')}>Cancel</Btn></div>
@@ -180,9 +187,9 @@ function OpenWork({ work, studio, jobs }: { work: Work; studio: Snapshot; jobs: 
   if (mode === 'photo') return (
     <div className="space-y-6">
       <Title className="pt-2">{work.image_url ? 'New photo' : 'Add a photo'}</Title>
-      <PhotoPicker onChange={setPhoto} />
+      <PhotoPicker onChange={setPhoto} onBusy={setPreparing} />
       <div className="flex gap-3">
-        {photo && <Btn look="main" className="flex-1" onClick={async () => { await change({ kind: 'work', id: work.id, fields: null, photoId: crypto.randomUUID(), photo: await photo.arrayBuffer() }); setPhoto(null); setMode('look'); }}>{work.image_url ? 'Replace the old photo' : 'Save the photo'}</Btn>}
+        {photo && <Btn look="main" className="flex-1" disabled={preparing} onClick={() => void savePhoto()}>{work.image_url ? 'Replace the old photo' : 'Save the photo'}</Btn>}
         <Btn look="quiet" onClick={() => { setPhoto(null); setMode('look'); }}>Cancel</Btn>
       </div>
     </div>
@@ -203,7 +210,7 @@ function OpenWork({ work, studio, jobs }: { work: Work; studio: Snapshot; jobs: 
       {note && <Notice>{note}</Notice>}
       <div className="flex flex-wrap gap-3">
         <Btn onClick={() => void share()}><Share2 className="h-5 w-5" aria-hidden />Share</Btn>
-        <Btn onClick={() => { setDraft(draftOf(work)); setProblems({}); setMode('edit'); window.scrollTo(0, 0); }}>Change details</Btn>
+        <Btn onClick={() => { setDraft(draftOf(work)); setBegan(draftOf(work)); setProblems({}); setMode('edit'); window.scrollTo(0, 0); }}>Change details</Btn>
         <Btn onClick={() => { setMode('photo'); window.scrollTo(0, 0); }}>{work.image_url ? 'New photo' : 'Add a photo'}</Btn>
         <a href={`/studio/archive/${work.id}`} className={button('quiet')}>Open in the studio</a>
       </div>

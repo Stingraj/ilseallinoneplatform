@@ -17,6 +17,7 @@ export function Add({ studio, from }: { studio: Snapshot; /** A finished paintin
   const [problems, setProblems] = useState<Partial<Record<keyof Draft, string>>>({});
   const [failed, setFailed] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [round, setRound] = useState(0);
   const [saved, setSaved] = useState<{ id: string; title: string } | null>(null);
 
@@ -24,6 +25,7 @@ export function Add({ studio, from }: { studio: Snapshot; /** A finished paintin
   useEffect(() => { recall<Habits>('habits').then((h) => { if (h) setDraft((d) => ({ ...d, ...h })); }).catch(() => undefined); }, [round]);
 
   async function save() {
+    if (saving || preparing) return;
     const read = readDraft(draft);
     if ('problems' in read) { setProblems(read.problems); setFailed('Something still needs a correction, see above.'); return; }
     setProblems({});
@@ -32,7 +34,8 @@ export function Add({ studio, from }: { studio: Snapshot; /** A finished paintin
     const id = crypto.randomUUID();
     try {
       await change({ kind: 'work', id, fields: read.fields, photoId: photo ? crypto.randomUUID() : null, photo: photo ? await photo.arrayBuffer() : null });
-      await remember('habits', { medium: draft.medium, location: draft.location, currency: draft.currency } satisfies Habits);
+      // Nice to have. The work is stored, so this must not look like a failure.
+      void remember('habits', { medium: draft.medium, location: draft.location, currency: draft.currency } satisfies Habits).catch(() => undefined);
       setSaved({ id, title: read.fields.title });
       window.scrollTo(0, 0);
     } catch { setFailed('Your phone could not store this. Free up some space and press Save again.'); }
@@ -53,13 +56,13 @@ export function Add({ studio, from }: { studio: Snapshot; /** A finished paintin
   return (
     <form className="space-y-7 pt-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <Title>Add a work</Title>
-      <PhotoPicker key={round} onChange={setPhoto} />
+      <PhotoPicker key={round} onChange={setPhoto} onBusy={setPreparing} />
       {!open && <Btn look="quiet" onClick={() => setWithout(true)}>Add it without a photo</Btn>}
       {open && (
         <>
           <WorkForm draft={draft} set={(v) => setDraft((d) => ({ ...d, ...v }))} problems={problems} works={studio.works} />
           {failed && <Notice tone="problem">{failed}</Notice>}
-          <div className="flex gap-3"><Btn type="submit" look="main" disabled={saving} className="flex-1">Save</Btn><Btn look="quiet" onClick={() => go('today')}>Cancel</Btn></div>
+          <div className="flex gap-3"><Btn type="submit" look="main" disabled={saving || preparing} className="flex-1">Save</Btn><Btn look="quiet" onClick={() => go('today')}>Cancel</Btn></div>
         </>
       )}
     </form>

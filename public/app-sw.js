@@ -10,35 +10,47 @@ self.addEventListener('activate', (event) => event.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
+/** Goes up when somebody signs out. What was started before that keeps nothing any more. */
+let turn = 0;
+
 /** The page, and every file it names. Stored together, so that an update never leaves half of an old version behind. */
-async function keepShell(response, extra) {
+async function keepShell(response, extra, mine) {
   const html = await response.clone().text();
   const files = new Set([...html.matchAll(/\/_next\/static\/[^"'\\\s)>]+/g)].map((m) => m[0]).concat((extra || []).map((u) => new URL(u).pathname + new URL(u).search)));
   const cache = await caches.open(SHELL);
   const before = await cache.match('/app');
   const same = before && (await before.text()) === html;
-  for (const file of files) if (!(await cache.match(file))) { const r = await fetch(file); if (!r.ok) return; await cache.put(file, r); }
+  for (const file of files) if (!(await cache.match(file))) { const r = await fetch(file); if (!r.ok || turn !== mine) return; await cache.put(file, r); }
+  if (turn !== mine) return;
   await cache.put('/app', response);
   if (same) return; // the same version: what it loaded later stays too
   for (const request of await cache.keys()) { const u = new URL(request.url); if (u.pathname !== '/app' && !files.has(u.pathname + u.search)) await cache.delete(request); }
 }
 
-async function keepPictures(urls) {
+async function keepPictures(urls, mine) {
   const cache = await caches.open(PICTURES);
   const wanted = new Set(urls.map((u) => new URL(u, self.location.origin).href));
   for (const request of await cache.keys()) if (!wanted.has(request.url)) await cache.delete(request);
   const missing = [];
   for (const url of wanted) if (!(await cache.match(url))) missing.push(url);
-  const next = async () => { for (let url = missing.shift(); url; url = missing.shift()) try { const r = await fetch(url, { mode: 'cors' }); if (r.ok) await cache.put(url, r); } catch { return; } };
+  const next = async () => { for (let url = missing.shift(); url; url = missing.shift()) try { const r = await fetch(url, { mode: 'cors' }); if (turn !== mine) return; if (r.ok) await cache.put(url, r); } catch { return; } };
   await Promise.all([next(), next(), next()]);
 }
 
 self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'forget') {
+    turn += 1;
+    event.waitUntil((async () => { for (const name of await caches.keys()) if (name.startsWith('ilse-')) await caches.delete(name); if (event.ports[0]) event.ports[0].postMessage('done'); })());
+    return;
+  }
   if (!event.data || event.data.type !== 'keep') return;
   event.waitUntil((async () => {
+    const mine = turn;
     const page = await fetch('/app', { cache: 'no-cache' }).catch(() => null);
-    if (page && page.ok && !page.redirected) await keepShell(page, event.data.files).catch(() => undefined);
-    await keepPictures(event.data.pictures || []).catch(() => undefined);
+    if (turn !== mine) return;
+    if (page && page.ok && !page.redirected) await keepShell(page, event.data.files, mine).catch(() => undefined);
+    if (turn !== mine) return;
+    await keepPictures(event.data.pictures || [], mine).catch(() => undefined);
   })());
 });
 

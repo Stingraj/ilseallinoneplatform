@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyPainting } from '../../src/lib/app/jobs.ts';
-import { byDay, calendarFile, calendarLinks, cells, dayNumber, isQuestion, isTime, nextTime, pickNote, progress } from '../../src/lib/app/painting.ts';
+import { began, byDay, calendarFile, calendarLinks, cells, dayBefore, dayNumber, isQuestion, isTime, nextTime, pickNote, progress } from '../../src/lib/app/painting.ts';
 import type { HelperNote, Painting, PaintingDesk } from '../../src/lib/app/types.ts';
 
 const painting = (values: Partial<Painting> = {}): Painting => ({ id: 'p', title: 'Harbour', started_on: '2026-12-24', days: 30, finished_on: null, photos: [], ...values });
@@ -38,7 +38,9 @@ test('the next painting time, and whether it is now', () => {
   assert.equal(nextTime({ ...times, days: [] }), null);
   for (const [day, minute, expected] of [[4, 599, false], [4, 600, true], [4, 719, true], [4, 720, false], [5, 600, false]] as const) assert.equal(isTime(times, day, minute), expected, `${day} ${minute}`);
   assert.equal(isTime({ on: true, days: [4], at: '23:30' }, 4, 1439), true);
-  assert.equal(isTime({ on: true, days: [4], at: '23:30' }, 5, 10), false, 'not after midnight');
+  const late = { on: true, days: [4], at: '23:50' };
+  assert.deepEqual([began(late, 4, 1435), began(late, 5, 5), began(late, 5, 109), began(late, 5, 110), began(late, 4, 5), began({ ...late, on: false }, 5, 5)], [0, 1, 1, null, null, null], 'also after midnight, for the evening before');
+  assert.deepEqual([began({ ...late, days: [6] }, 0, 5), dayBefore('2027-01-01')], [1, '2026-12-31'], 'from Saturday to Sunday, and over the year');
 });
 
 test('the calendar entry rings at the start, every week on the chosen days', () => {

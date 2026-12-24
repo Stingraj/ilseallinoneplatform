@@ -213,9 +213,18 @@ async function paint(client: SupabaseClient, c: PaintingChange, now: string): Pr
   }
 }
 
+/** A reply is kept with a person. When that person was deleted from the collectors, or never was one, they are added (again). */
+async function contactOf(client: SupabaseClient, enquiry: string, who: { name: string; email: string }): Promise<string> {
+  const known = await read<{ id: string } | null>(client.from('contacts').select('id').ilike('email', who.email.replace(/[\\%_]/g, '\\$&')).limit(1).maybeSingle());
+  const contact = (known ?? found(await read<{ id: string } | null>(client.from('contacts').insert({ name: who.name, email: who.email, type: 'lead', follow_up_status: 'new', source: 'website enquiry' }).select('id').single()), 'person')).id;
+  await read(client.from('enquiries').update({ contact_id: contact }).eq('id', enquiry));
+  return contact;
+}
+
 async function reply(client: SupabaseClient, c: Extract<Change, { type: 'reply' }>): Promise<Answer> {
   const enquiry = found(await read<{ contact_id: string | null; artwork_id: string | null; name: string; email: string; artworks: { title: string } | { title: string }[] | null } | null>(client.from('enquiries').select('contact_id, artwork_id, name, email, artworks(title)').eq('id', c.id).maybeSingle()), 'message');
-  const note = { id: c.replyId, contact_id: enquiry.contact_id, enquiry_id: c.id, artwork_id: enquiry.artwork_id, kind: 'email', summary: c.text };
+  const contact = enquiry.contact_id ?? (await contactOf(client, c.id, enquiry));
+  const note = { id: c.replyId, contact_id: contact, enquiry_id: c.id, artwork_id: enquiry.artwork_id, kind: 'email', summary: c.text };
   // Looked for before anything is sent. It also shows that the place where the reply is kept exists.
   const known = await read<unknown[]>(client.from('contact_interactions').select('id, enquiry_id').eq('id', c.replyId));
   if (!known.length && c.send) {
@@ -233,10 +242,10 @@ async function reply(client: SupabaseClient, c: Extract<Change, { type: 'reply' 
   }
   // From here on the email is out, so nothing below may look like a failure to send.
   const now = new Date().toISOString();
-  if (!known.length && enquiry.contact_id) {
+  if (!known.length) {
     const { error } = await client.from('contact_interactions').insert(note);
     if (error && error.code !== DUPLICATE) { console.error('Phone app, reply not noted', error.message); if (!c.send) throw error; }
-    await client.from('contacts').update({ last_contacted_at: now }).eq('id', enquiry.contact_id);
+    await client.from('contacts').update({ last_contacted_at: now }).eq('id', contact);
   }
   await client.from('enquiries').update({ status: 'replied', updated_at: now }).eq('id', c.id);
   return { ok: true };

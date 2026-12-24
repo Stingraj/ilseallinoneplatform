@@ -1,8 +1,14 @@
 'use client';
 
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import type { Status } from '@/lib/app/types';
 import { cn } from '@/lib/utils';
+
+/** One thing at a time: a second press, while the phone still stores the first, does nothing. */
+export function useOne() {
+  const running = useRef(false);
+  return async (work: () => Promise<void>) => { if (running.current) return; running.current = true; try { await work(); } finally { running.current = false; } };
+}
 
 /* Ilse frames paintings with bottle caps. In the app a cap marks what a work is (red for sold, like the dots in a
    gallery), and the big one in the middle of the bar adds a new work. */

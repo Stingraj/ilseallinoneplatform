@@ -11,7 +11,7 @@ const NAMES = ['Top left corner', 'Top right corner', 'Bottom right corner', 'Bo
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /** Four corners to pull onto the painting. A magnifier shows the spot that the finger covers. */
-function Straighten({ url, onDone, onCancel }: { url: string; onDone: (corners: Corners) => void; onCancel: () => void }) {
+function Straighten({ url, busy, problem, onDone, onCancel }: { url: string; busy: boolean; problem: string | null; onDone: (corners: Corners) => void; onCancel: () => void }) {
   const [corners, setCorners] = useState(START);
   const [held, setHeld] = useState<number | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -50,7 +50,8 @@ function Straighten({ url, onDone, onCancel }: { url: string; onDone: (corners: 
           )}
         </div>
       </div>
-      <div className="mt-5 flex gap-3"><Btn look="main" onClick={() => onDone(corners)}>Straighten</Btn><Btn look="quiet" onClick={onCancel}>Cancel</Btn></div>
+      {problem && <div className="mt-4"><Notice tone="problem">{problem}</Notice></div>}
+      <div className="mt-5 flex gap-3"><Btn look="main" disabled={busy} onClick={() => onDone(corners)}>{busy ? 'Straightening' : 'Straighten'}</Btn><Btn look="quiet" onClick={onCancel}>Cancel</Btn></div>
     </div>
   );
 }
@@ -60,22 +61,32 @@ interface Urls { original: string; photo: string }
 const release = (urls: Urls | null) => { if (urls) { URL.revokeObjectURL(urls.original); URL.revokeObjectURL(urls.photo); } };
 
 /** Takes or chooses a photo, straightens it if wanted, and hands over a picture that is ready to send. */
-export function PhotoPicker({ onChange, first = 'Take a photo' }: { onChange: (photo: Blob) => void; first?: string }) {
+export function PhotoPicker({ onChange, onBusy, first = 'Take a photo' }: { onChange: (photo: Blob) => void; /** While a photo is prepared or straightened, the one handed over before is out of date and must not be saved. */ onBusy: (busy: boolean) => void; first?: string }) {
   const [original, setOriginal] = useState<Blob | null>(null);
   const [urls, setUrls] = useState<Urls | null>(null);
   const [straight, setStraight] = useState<'no' | 'now' | 'done'>('no');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Only the last photo somebody chose counts, however long each of them takes. */
+  const turn = useRef(0);
 
   const current = useRef<Urls | null>(null);
   const show = (next: Urls) => { release(current.current); current.current = next; setUrls(next); };
-  useEffect(() => () => release(current.current), []);
+  useEffect(() => () => { turn.current += 1; release(current.current); }, []);
+
+  const unready = busy || straight === 'now';
+  useEffect(() => { onBusy(unready); return () => onBusy(false); }, [unready, onBusy]);
 
   async function prepare(file: Blob, corners: Corners | null) {
+    const mine = (turn.current += 1);
     setBusy(true);
     setProblem(null);
-    try { const ready = await preparePicture(file, { corners }); setOriginal(file); show({ original: URL.createObjectURL(file), photo: URL.createObjectURL(ready) }); onChange(ready); setStraight(corners ? 'done' : 'no'); } catch (error) { setProblem((error as Error).message); }
-    setBusy(false);
+    try {
+      const ready = await preparePicture(file, { corners });
+      if (mine !== turn.current) return;
+      setOriginal(file); show({ original: URL.createObjectURL(file), photo: URL.createObjectURL(ready) }); onChange(ready); setStraight(corners ? 'done' : 'no');
+    } catch (error) { if (mine === turn.current) setProblem((error as Error).message); }
+    if (mine === turn.current) setBusy(false);
   }
   const chosen = (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void prepare(file, null); };
   const inputs = (again: boolean) => (
@@ -85,7 +96,7 @@ export function PhotoPicker({ onChange, first = 'Take a photo' }: { onChange: (p
     </>
   );
 
-  if (straight === 'now' && urls) return <Straighten url={urls.original} onCancel={() => setStraight('no')} onDone={(corners) => void prepare(original!, corners)} />;
+  if (straight === 'now' && urls) return <Straighten url={urls.original} busy={busy} problem={problem} onCancel={() => { turn.current += 1; setBusy(false); setProblem(null); setStraight('no'); }} onDone={(corners) => void prepare(original!, corners)} />;
   return (
     <div className="space-y-4">
       {problem && <Notice tone="problem">{problem}</Notice>}
