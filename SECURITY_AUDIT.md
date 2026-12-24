@@ -62,6 +62,17 @@ Supabase itself refuses to change the password or email, to add a second app, or
 
 API keys and connected apps are not affected: they have their own secrets.
 
+## The phone app
+
+Added after the review above and not part of it.
+
+- **Access:** every route under `/api/app` first checks for the owner, including two-step sign-in, and works with the owner's own session, so the database rules apply as well. Changes must come from a page of this website.
+- **What is on the phone:** works, messages with email addresses and phone numbers, the to-do list and pictures, so that the app works without a signal. Anyone who can unlock the phone can open them; the app says so. Signing out, in the app or in the studio, deletes everything.
+- **Two people, one phone:** waiting changes carry the person who made them. If somebody else signs in, the server refuses them and the phone forgets them.
+- **Notifications:** the server only calls the push services of Apple, Google, Mozilla and Microsoft, never another address a browser gives it. The text of a notification is encrypted for that one phone, but it can appear on a locked screen.
+- **Pictures** must be real JPEG files of at most 4 MB. The app removes the place where a photo was taken, because it draws the picture anew.
+- **A lost phone:** set a new password under **Your account**. All other devices are signed out and get nothing new. What is already on the phone stays there, so also erase the phone itself with Apple's or Google's own service.
+
 ## How secrets are kept
 
 Keys of connected services are encrypted (AES-256-GCM) with a key made from `MARKETING_SECRET`, in columns that no browser session can read. API keys, invitation links, OAuth codes and recovery codes are stored only as hashes. Links in emails are signed for one purpose each. IP addresses are stored only as keyed hashes.

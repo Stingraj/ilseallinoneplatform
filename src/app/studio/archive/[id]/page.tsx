@@ -131,7 +131,9 @@ export default function ArtworkDetailPage() {
     onDrop,
     accept: { 'image/*': ['.jpeg', '.jpg', '.png', '.webp'] },
     maxFiles: 1,
-    maxSize: 10485760,
+    // The browser shrinks the photo before it is sent, so the camera's own size is fine.
+    maxSize: 40 * 1024 * 1024,
+    onDropRejected: ([first]) => toast.error(first?.errors[0]?.code === 'file-too-large' ? 'This photo is larger than 40 MB.' : first?.errors[0]?.code === 'too-many-files' ? 'Add one photo at a time.' : 'Use a JPG, PNG or WebP photo.'),
   });
 
   const removeNewImage = () => {
@@ -230,7 +232,7 @@ export default function ArtworkDetailPage() {
         <h2 className="text-lg font-semibold text-slate-900">Artwork not found</h2>
         <p className="text-sm text-slate-500 mt-2">The record may have been removed.</p>
         <Link href="/studio/archive">
-          <Button className="mt-6 bg-slate-900 text-white">Back to Dashboard</Button>
+          <Button className="mt-6 bg-slate-900 text-white">Back to the archive</Button>
         </Link>
       </div>
     );
@@ -243,7 +245,7 @@ export default function ArtworkDetailPage() {
         <div>
           <Link href="/studio/archive" className="inline-flex items-center text-slate-500 hover:text-slate-900 mb-2 text-xs font-semibold uppercase tracking-wider transition-colors">
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
+            Back to the archive
           </Link>
           <h1 className="text-3xl font-semibold text-slate-900 tracking-tight">Edit Artwork</h1>
           <p className="text-sm text-slate-500 mt-1">Update profile or manage storage for &quot;{artwork.title}&quot;.</p>
@@ -314,7 +316,7 @@ export default function ArtworkDetailPage() {
               <p className="text-sm font-semibold text-slate-700">
                 {artwork.image_url ? 'Drop image here to replace current image' : 'Drop image here or click to upload'}
               </p>
-              <p className="text-xs text-slate-400 mt-1">Supports PNG, JPG, WEBP up to 10MB</p>
+              <p className="text-xs text-slate-400 mt-1">JPG, PNG or WebP</p>
             </div>
           </CardContent>
         </Card>
@@ -385,8 +387,8 @@ export default function ArtworkDetailPage() {
 
             <div className="flex items-start justify-between gap-4 rounded-lg border border-slate-100 bg-slate-50/60 p-4">
               <div>
-                <Label htmlFor="is_price_visible" className="text-slate-700 font-medium">Show price on public site</Label>
-                <p className="mt-1 text-xs text-slate-500">Turn this off to keep the price private while retaining it in the dashboard and catalog.</p>
+                <Label htmlFor="is_price_visible" className="text-slate-700 font-medium">Show price on website</Label>
+                <p className="mt-1 text-xs text-slate-500">When this is off, only you see the price.</p>
               </div>
               <Switch
                 id="is_price_visible"

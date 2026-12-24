@@ -1,6 +1,6 @@
 # Master feature checklist
 
-The marketing platform inside the studio (`/studio/marketing`), measured against the major features of Mailchimp and the five open-source projects named in the brief. Last updated 2026-12-23.
+The marketing platform inside the studio (`/studio/marketing`), measured against the major features of Mailchimp and the five open-source projects named in the brief. Last updated 2026-12-24.
 
 ## How to read the status
 
@@ -145,11 +145,26 @@ The marketing platform inside the studio (`/studio/marketing`), measured against
 | Audit log | Tested |
 | Backups | A workspace can download its data (tested). Database backups are Supabase's and must be switched on there |
 | Two-step sign-in with an authenticator app, recovery code included; also enforced by the database | Tested |
+| Forgotten passwords by email, and setting a new one | Tested |
 | Single sign-on | **Not built** |
+
+## K. The artist's phone app
+
+Installed from the website at `/app`. Tested as an emulated iPhone, not on a real phone yet.
+
+| Feature | Status |
+|---|---|
+| Photograph a work, straighten the picture, add its details | Tested |
+| Works: search, change, mark as sold and book the sale, share | Tested, except the phone's own share sheet |
+| Show works to someone full screen, without prices | Tested |
+| Messages from the website: read, answer, be reminded later | Tested |
+| Works without a signal; changes are sent when it is back | Tested |
+| Notifications: new messages, and the day's list in the morning | Awaiting configuration |
+| To-do list, shared with the studio | Tested |
 
 ## Mailchimp features that are not here
 
-Postcards by post, a native phone app, appointment booking, a shared inbox, a website builder (the artist's own site exists instead), Google Ads, a listed Zapier app, and trained prediction models. Mailchimp also has years of sending reputation, which no software can replace: a new domain has to be warmed up slowly.
+Postcards by post, a phone app for campaigns (Ilse’s own app covers works, messages and to-do), appointment booking, a shared inbox, a website builder (the artist's own site exists instead), Google Ads, a listed Zapier app, and trained prediction models. Mailchimp also has years of sending reputation, which no software can replace: a new domain has to be warmed up slowly.
 
 ---
 
@@ -199,6 +214,7 @@ The brief asked for one sign-in, one contact list and one automation engine, and
 | White label | ○ | ◐ | ◐ | ○ | ○ | ○ | ● |
 | Own mail server | ○ | ○ | ○ | ● | ○ | ○ | ◐ through Postal or SMTP |
 | Google Ads audiences | ● | ○ | ○ | ○ | ◐ | ○ | ○ |
-| Phone app, postcards, booking | ● | ○ | ○ | ○ | ○ | ○ | ○ |
+| Phone app | ● | ○ | ○ | ○ | ○ | ○ | ◐ for the artist: works, messages and to-do, not campaigns |
+| Postcards, booking | ● | ○ | ○ | ○ | ○ | ○ | ○ |
 
 ◐ for n8n means a workflow can call that service, but there is no feature for it. listmonk reaches SMS and WhatsApp only through an external messenger service.

@@ -78,6 +78,7 @@ function getStatusBadgeClasses(status: string) {
       return 'bg-red-50 text-red-700 border border-red-100';
     case 'Private':
       return 'bg-slate-100 text-slate-700 border border-slate-200';
+    case 'Reserved':
     case 'On Loan':
       return 'bg-amber-50 text-amber-700 border border-amber-100';
     default:
@@ -172,7 +173,26 @@ export default function DashboardOverview() {
   function renderTable(artworkList: Artwork[]) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
-        <div className="overflow-x-auto w-full">
+        {/* On a phone the table would be four screens wide. */}
+        <ul className="divide-y divide-slate-100 md:hidden">
+          {artworkList.map((artwork) => (
+            <li key={artwork.id} className="flex items-center gap-3 px-4 py-3">
+              <Checkbox checked={selectedIds.includes(artwork.id)} onCheckedChange={() => handleToggleSelect(artwork.id)} aria-label={`Select ${artwork.title}`} className="h-6 w-6" />
+              <Link href={`/studio/archive/${artwork.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-50">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {artwork.image_url && <img src={artwork.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold text-slate-800">{artwork.title}</span>
+                  <span className="block truncate text-sm text-slate-500">{[artwork.year, artwork.dimensions].filter(Boolean).join(', ')}</span>
+                  <span className="block text-sm text-slate-500">{[artwork.status, formatCurrency(getArtworkPrice(artwork), artwork.currency || undefined)].filter(Boolean).join(', ')}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden w-full overflow-x-auto md:block">
           <Table className="min-w-[1080px]">
             <TableHeader className="bg-slate-50/75">
               <TableRow className="hover:bg-transparent border-b border-slate-200">
@@ -208,9 +228,9 @@ export default function DashboardOverview() {
                     <TableCell className="py-2">
                       <button
                         type="button"
+                        aria-label={`Show the picture of ${artwork.title}`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          console.log("Clicked artwork image URL:", artwork.image_url);
                           if (artwork.image_url) {
                             setPreviewImage(artwork.image_url);
                           } else {
@@ -466,9 +486,9 @@ export default function DashboardOverview() {
     <div className="mx-auto max-w-7xl space-y-8 pb-24">
       <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-6 md:flex-row md:items-center">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900">PDF Generator</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Artworks</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Manage inventory, organize works, and generate clean catalog PDFs.
+            Find, edit and publish works, or select some to make a PDF of them.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -803,9 +823,9 @@ export default function DashboardOverview() {
               >
                 <button
                   type="button"
+                  aria-label={`Show the picture of ${sale.artworks?.title ?? 'this artwork'}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    console.log("Clicked sale artwork image URL:", sale.artworks?.image_url);
                     if (sale.artworks?.image_url) {
                       setPreviewImage(sale.artworks.image_url);
                     } else {

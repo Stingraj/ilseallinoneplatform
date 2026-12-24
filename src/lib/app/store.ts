@@ -1,0 +1,240 @@
+import { applyJob, nextJob, subject, withJobs, WAITING, type Job, type NewJob } from './jobs';
+import { preparedPhotograph } from '@/lib/website/prepared-photographs';
+import type { Answer, Snapshot, Work } from './types';
+
+/**
+ * The app's memory. It lives in the phone's own database, so everything can be read and changed without a signal. Changes
+ * wait in a queue and are sent in order when the studio can be reached. Runs in the browser only.
+ */
+
+export interface State {
+  /** False until the phone's memory has been read. */
+  ready: boolean;
+  /** What the studio last sent. */
+  saved: Snapshot | null;
+  jobs: Job[];
+  /** The two together: what every screen shows. */
+  view: Snapshot | null;
+  session: 'ok' | 'signed-out' | 'refused';
+  busy: boolean;
+  /** The last attempt did not reach the studio. */
+  offline: boolean;
+  problem: string | null;
+}
+
+const NAME = 'ilse-studio';
+const initial: State = { ready: false, saved: null, jobs: [], view: null, session: 'ok', busy: false, offline: false, problem: null };
+let state = initial;
+const listeners = new Set<() => void>();
+export const getState = () => state;
+export const getServerState = () => initial;
+export const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+function set(values: Partial<State>) {
+  state = { ...state, ...values };
+  if ('saved' in values || 'jobs' in values) state.view = state.saved && withJobs(state.saved, state.jobs);
+  listeners.forEach((listener) => listener());
+}
+
+/* ── The phone's database ───────────────────────────────────────────────────────────────────────────── */
+
+let opened: Promise<IDBDatabase> | null = null;
+function open(): Promise<IDBDatabase> {
+  opened ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open(NAME, 1);
+    request.onupgradeneeded = () => { request.result.createObjectStore('memory'); request.result.createObjectStore('jobs', { keyPath: 'key' }); };
+    request.onsuccess = () => {
+      // Signing out deletes the database, also when a second window has it open.
+      request.result.onversionchange = () => { request.result.close(); opened = null; };
+      resolve(request.result);
+    };
+    request.onerror = () => reject(request.error);
+  });
+  opened.catch(() => { opened = null; });
+  return opened;
+}
+async function db<T>(store: 'memory' | 'jobs', mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const transaction = (await open()).transaction(store, mode);
+  const request = work(transaction.objectStore(store));
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onerror = transaction.onabort = () => reject(transaction.error);
+  });
+}
+export const remember = (key: string, value: unknown) => db('memory', 'readwrite', (s) => s.put(value, key));
+export const recall = <T,>(key: string) => db<T | undefined>('memory', 'readonly', (s) => s.get(key) as IDBRequest<T | undefined>);
+const readJobs = async () => (await db<Job[]>('jobs', 'readonly', (s) => s.getAll())).sort((a, b) => a.key.localeCompare(b.key));
+
+/* ── Pictures that are still only here ──────────────────────────────────────────────────────────────── */
+
+const previews = new Map<string, string>();
+/** The address of a picture. small: for a grid. Both sizes are kept on the phone by the service worker. */
+export function pictureOf(work: Pick<Work, 'image_url'>, small = false): string | null {
+  const url = work.image_url;
+  if (!url) return null;
+  if (url.startsWith(WAITING)) {
+    const id = url.slice(WAITING.length);
+    if (!previews.has(id)) {
+      const job = state.jobs.find((j) => j.kind === 'work' && j.photoId === id);
+      if (job?.kind !== 'work' || !job.photo) return null;
+      previews.set(id, URL.createObjectURL(new Blob([job.photo], { type: 'image/jpeg' })));
+    }
+    return previews.get(id)!;
+  }
+  // Works that were cut out for the website look the same here: a painting on white.
+  const cutOut = preparedPhotograph(url);
+  if (cutOut) return cutOut;
+  return url.startsWith('https://') ? `/_next/image?url=${encodeURIComponent(url)}&w=${small ? 384 : 1080}&q=75` : url;
+}
+
+/* ── Changing things ────────────────────────────────────────────────────────────────────────────────── */
+
+let count = 0;
+/** Keeps a change on the phone, shows it at once, and sends it as soon as possible. Fails only when the phone cannot store it. */
+export async function change(input: NewJob): Promise<Job> {
+  const at = new Date();
+  const job = { ...input, at: at.toISOString(), key: `${at.toISOString()}-${String(count++).padStart(4, '0')}` } as Job;
+  await db('jobs', 'readwrite', (s) => s.put(job));
+  if (!state.jobs.some((j) => j.key === job.key)) set({ jobs: [...state.jobs, job] });
+  void sync();
+  return job;
+}
+async function drop(key: string) {
+  await db('jobs', 'readwrite', (s) => s.delete(key));
+  set({ jobs: state.jobs.filter((j) => j.key !== key) });
+}
+/** Gives up on a change that was refused, and on what was built on top of it. */
+export async function discard(job: Job) {
+  const lost = job.kind === 'work' && job.fields ? state.jobs.filter((j) => subject(j) === subject(job)) : [job];
+  for (const j of lost) await drop(j.key);
+  void sync();
+}
+/** Tries a refused change again. A reply gets a new number, because the studio sends each number only once. */
+export async function retry(job: Job) {
+  const again: Job = { ...job, error: undefined };
+  if (again.kind === 'change' && again.change.type === 'reply') again.change = { ...again.change, replyId: crypto.randomUUID() };
+  await db('jobs', 'readwrite', (s) => s.put(again));
+  set({ jobs: state.jobs.map((j) => (j.key === job.key ? again : j)) });
+  void sync();
+}
+
+/* ── Talking to the studio ──────────────────────────────────────────────────────────────────────────── */
+
+class Unreachable extends Error {}
+class Ended extends Error {}
+
+async function call<T>(path: string, init?: RequestInit): Promise<{ status: number; data: T }> {
+  let response: Response;
+  let data: T;
+  try {
+    response = await fetch(path, { ...init, headers: { ...init?.headers, ...(state.saved ? { 'x-studio-user': state.saved.user.id } : {}) }, cache: 'no-store', signal: AbortSignal.timeout(init?.method === 'POST' ? 60_000 : 20_000) });
+    data = (await response.json()) as T;
+  } catch { throw new Unreachable(); } // also hotel WiFi that answers with a page of its own
+  if (response.status === 409) {
+    // Somebody else signed in on this phone. Nothing of the person before may stay, or be sent in their name.
+    await db('jobs', 'readwrite', (s) => s.clear());
+    await db('memory', 'readwrite', (s) => s.clear());
+    set({ jobs: [], saved: null });
+    return call(path === '/api/app/data' ? path : '/api/app/data');
+  }
+  if (response.status === 401 || response.status === 403) {
+    set({ session: response.status === 401 ? 'signed-out' : 'refused' });
+    throw new Ended();
+  }
+  return { status: response.status, data };
+}
+const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+function send(job: Job): Promise<{ status: number; data: Answer }> {
+  if (job.kind === 'change') return call('/api/app/change', json(job.change));
+  const form = new FormData();
+  form.set('id', job.id);
+  if (job.fields) form.set('fields', JSON.stringify(job.fields));
+  if (job.photoId && job.photo) { form.set('photoId', job.photoId); form.set('picture', new File([job.photo], 'photo.jpg', { type: 'image/jpeg' })); }
+  return call('/api/app/works', { method: 'POST', body: form });
+}
+
+async function round(): Promise<void> {
+  const who = state.saved?.user.id;
+  for (let job = nextJob(state.jobs); job; job = nextJob(state.jobs)) {
+    const { status, data } = await send(job);
+    if (who !== state.saved?.user.id) return round(); // the phone changed hands
+    if (data.ok) {
+      // First into the memory, then out of the queue: a phone that switches off in between only repeats the job.
+      let saved = state.saved && applyJob(state.saved, job);
+      if (saved && data.work) { const work = data.work; saved = { ...saved, works: saved.works.map((w) => (w.id === work.id ? work : w)) }; }
+      if (saved) { await remember('snapshot', saved); set({ saved }); }
+      await drop(job.key);
+    } else if (status === 422) {
+      const refused = { ...job, error: data.error ?? 'The studio did not accept this.' };
+      await db('jobs', 'readwrite', (s) => s.put(refused));
+      set({ jobs: state.jobs.map((j) => (j.key === refused.key ? refused : j)) });
+    } else { set({ problem: data.error ?? null }); throw new Unreachable(); }
+  }
+  const { status, data } = await call<Snapshot & Answer>('/api/app/data');
+  if (status !== 200) { set({ problem: data.error ?? null }); throw new Unreachable(); }
+  await remember('snapshot', data);
+  set({ saved: data, session: 'ok', problem: null });
+  keep(data);
+}
+
+let running: Promise<void> | null = null;
+let timer = 0;
+/** Sends what is waiting and fetches what is new. Calls during a run share it; anything added meanwhile gets another. */
+export function sync(): Promise<void> {
+  running ??= (async () => {
+    clearTimeout(timer);
+    set({ busy: true });
+    try {
+      const work = async () => { do { await round(); } while (nextJob(state.jobs)); };
+      // One window at a time, or a change could be sent by two of them.
+      await (navigator.locks ? navigator.locks.request('ilse-studio-sync', async () => { set({ jobs: await readJobs() }); await work(); }) : work());
+      set({ offline: false });
+    } catch (error) {
+      if (error instanceof Unreachable) set({ offline: true });
+      else if (!(error instanceof Ended)) { console.error(error); set({ problem: 'This phone could not save the latest changes. Free up some storage and open the app again.' }); }
+      if (!(error instanceof Ended)) timer = window.setTimeout(() => { if (document.visibilityState === 'visible') void sync(); }, 30_000);
+    } finally { running = null; set({ busy: false }); }
+  })();
+  return running;
+}
+
+/** Asks the service worker to keep the app and the pictures of all works on the phone. */
+function keep(snapshot: Snapshot) {
+  const pictures = [...new Set(snapshot.works.flatMap((w) => [pictureOf(w, true), pictureOf(w)]))].filter((url) => url && !url.startsWith('blob:'));
+  const files = performance.getEntriesByType('resource').map((r) => r.name).filter((name) => name.startsWith(`${location.origin}/_next/static/`));
+  navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ type: 'keep', files, pictures })).catch(() => undefined);
+}
+
+export async function start(): Promise<() => void> {
+  try { set({ saved: (await recall<Snapshot>('snapshot')) ?? null, jobs: await readJobs(), ready: true }); } catch { set({ ready: true, problem: 'This browser does not let the app keep anything, for example in a private window. It works only with a signal.' }); }
+  const again = () => { if (document.visibilityState === 'visible') void sync(); };
+  window.addEventListener('online', again);
+  document.addEventListener('visibilitychange', again);
+  void sync();
+  return () => { window.removeEventListener('online', again); document.removeEventListener('visibilitychange', again); };
+}
+
+/** How many changes would be lost by signing out now. */
+export async function waiting(): Promise<number> {
+  try { return (await indexedDB.databases?.())?.some((d) => d.name === NAME) === false ? 0 : (await readJobs()).length; } catch { return 0; }
+}
+
+/** Leaves nothing of the studio on this phone: called when signing out, in the app and in the studio. */
+export async function forget(): Promise<void> {
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration('/app');
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (subscription) {
+      await fetch('/api/app/device', { method: 'DELETE', body: JSON.stringify({ endpoint: subscription.endpoint }), signal: AbortSignal.timeout(5000) }).catch(() => undefined);
+      await subscription.unsubscribe();
+    }
+  } catch { /* the rest still has to go */ }
+  try { for (const name of await caches.keys()) if (name.startsWith('ilse-')) await caches.delete(name); } catch { /* not kept here */ }
+  try {
+    const database = await opened;
+    database?.close();
+    opened = null;
+    await new Promise<void>((resolve) => { const r = indexedDB.deleteDatabase(NAME); r.onsuccess = r.onerror = r.onblocked = () => resolve(); });
+  } catch { /* nothing was kept */ }
+  set({ ...initial, ready: true });
+}

@@ -38,7 +38,7 @@ export async function addArtworkAction(formData: FormData) {
     const dimensions = formData.get('dimensions') as string;
     const yearStr = formData.get('year') as string;
     const priceStr = formData.get('price') as string;
-    const is_price_visible = formData.get('is_price_visible') !== 'false';
+    const is_price_visible = formData.get('is_price_visible') === 'true';
     const currency = formData.get('currency') as string;
     const status = formData.get('status') as string;
     const series = formData.get('series') as string;
@@ -148,12 +148,6 @@ export async function updateArtworkAction(id: string, formData: FormData) {
     let finalImageUrl = currentImageUrl;
 
     if (newImageFile && newImageFile.size > 0) {
-      // Delete old image from storage if it exists
-      const oldPath = getStoragePathFromPublicUrl(currentImageUrl, 'artwork-images');
-      if (oldPath) {
-        await supabase.storage.from('artwork-images').remove([oldPath]);
-      }
-
       const buffer = Buffer.from(await newImageFile.arrayBuffer());
       const fileName = `${uuidv4()}.jpg`;
       const filePath = `artworks/${fileName}`;
@@ -206,6 +200,10 @@ export async function updateArtworkAction(id: string, formData: FormData) {
       return { success: false, error: `Database error: ${updateError.message}` };
     }
 
+    // The old picture goes last. If the upload or the update fails, the artwork still has it.
+    const oldPath = finalImageUrl !== currentImageUrl ? getStoragePathFromPublicUrl(currentImageUrl, 'artwork-images') : null;
+    if (oldPath) await supabase.storage.from('artwork-images').remove([oldPath]);
+
     revalidatePath('/studio/archive');
     revalidatePath(`/studio/archive/${id}`);
     revalidatePublicSite();
@@ -234,13 +232,6 @@ export async function deleteArtworkAction(id: string) {
       return { success: false, error: `Failed to fetch artwork: ${fetchError.message}` };
     }
 
-    if (artwork?.image_url) {
-      const path = getStoragePathFromPublicUrl(artwork.image_url, 'artwork-images');
-      if (path) {
-        await supabase.storage.from('artwork-images').remove([path]);
-      }
-    }
-
     const { error: deleteError } = await supabase
       .from('artworks')
       .delete()
@@ -248,6 +239,13 @@ export async function deleteArtworkAction(id: string) {
 
     if (deleteError) {
       return { success: false, error: `Failed to delete artwork from database: ${deleteError.message}` };
+    }
+
+    if (artwork?.image_url) {
+      const path = getStoragePathFromPublicUrl(artwork.image_url, 'artwork-images');
+      if (path) {
+        await supabase.storage.from('artwork-images').remove([path]);
+      }
     }
 
     revalidatePath('/studio/archive');

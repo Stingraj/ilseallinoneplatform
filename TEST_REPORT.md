@@ -1,18 +1,19 @@
 # Test report of the marketing platform
 
-23 December 2026. Everything ran on a local copy with a real Postgres database, Supabase's own sign-in and API servers, a mail catcher, and stand-ins for outside services. **Nothing was tested against a live Supabase project or a real outside account.**
+24 December 2026. Everything ran on a local copy with a real Postgres database, Supabase's own sign-in and API servers, a mail catcher, and stand-ins for outside services. **Nothing was tested against a live Supabase project or a real outside account.**
 
 ## Results
 
 | Test | Result | Run it again |
 |---|---|---|
-| Unit tests | 96 passed | `npm test` |
-| Integration tests | 18 passed | `npm run test:integration` (needs the local stack) |
+| Unit tests | 107 passed | `npm test` |
+| Integration tests | 25 passed | `npm run test:integration` (needs the local stack) |
 | Database: apply, check rules, roll back, apply again | Passed | `scripts/test-migrations.sh` |
 | Types | No errors | `npm run typecheck` |
-| Lint | 0 errors, 89 warnings, most of them older | `npm run lint` |
+| Lint | 0 errors, 87 warnings, most of them older | `npm run lint` |
 | Production build | Passed, and its main pages were opened | `npm run build` |
-| Browser and API scripts, 99 steps | Passed | Not in the repository |
+| Browser and API scripts for marketing and two-step sign-in, 99 steps (23 December) | Passed | Not in the repository |
+| Browser scripts for the phone app, replies and passwords | Passed | Not in the repository |
 
 ## What was tried from beginning to end
 
@@ -25,13 +26,16 @@
 - **Developers:** REST API, webhooks with signatures, OAuth, the examples of both libraries.
 - **Business:** sign-up, invitations, roles, plans, limits, credits, payments against a stand-in, white label, suspending a workspace.
 - **Two-step sign-in:** turning on, wrong and right codes, magic link, lost phone, new recovery code, turning off. With only the password: no page, no route and no database row.
-- **Screens:** 22 screens at phone width, without sideways scrolling.
+- **Screens:** every studio, marketing and public page, 50 in all, opened with realistic data at desktop and phone size: no errors, nothing without a name for screen readers except hidden helper fields, no sideways scrolling.
+- **Phone app:** as an emulated iPhone: opening without a signal, a new work with a straightened photo, a sale and a to-do made offline, closing the app, and everything arriving once when the signal is back; a refused change; a reply through the studio and through the mail app; the morning note; pressing a notification; signing out leaves nothing behind.
+- **Passwords:** a forgotten password by email, a new one, the old devices signed out.
 
 ## What was not tested
 
 | Not tested | Why |
 |---|---|
 | The live site with a database | The website is published, but the database changes are not applied yet |
+| The phone app on a real iPhone or Android phone | Only an emulated iPhone in Chromium was used. Installing, the camera and notifications through Apple and Google need a real phone |
 | Two-step sign-in with a real phone | The codes were calculated by the test, the way an authenticator app does |
 | Resend, Amazon SES, Postal, Twilio, WhatsApp, Meta, LinkedIn, Shopify, WooCommerce, Stripe, AI providers | No accounts. The code follows their documentation, and the answers were played by a stand-in |
 | Whether emails reach the inbox | Needs a real domain with a sending history |

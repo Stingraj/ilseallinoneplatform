@@ -28,7 +28,7 @@ export default async function CollectorsPage({ searchParams }: { searchParams: P
       {error && !isMissingSchema(error) && <SetupNotice title="Could not load collectors">{error.message}</SetupNotice>}
 
       <form className="flex flex-col gap-3 sm:flex-row" role="search">
-        <input name="q" defaultValue={q} placeholder="Search name, email or organisation" className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm" aria-label="Search collectors" />
+        <input name="q" defaultValue={q} placeholder="Search name, email or organisation" className="h-10 w-full shrink-0 rounded-xl sm:w-auto sm:flex-1 border border-slate-200 bg-white px-4 text-sm" aria-label="Search collectors" />
         <select name="type" defaultValue={type ?? 'all'} className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm capitalize" aria-label="Type">
           {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>

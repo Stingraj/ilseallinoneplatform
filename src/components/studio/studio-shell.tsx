@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type CSSProperties } from 'react';
-import { ExternalLink, KeyRound, LogOut, Menu, Plus } from 'lucide-react';
+import { ExternalLink, KeyRound, LogOut, Menu, Plus, Smartphone } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -85,6 +85,12 @@ function StudioNav({ owner, onNavigate }: { owner: boolean; onNavigate?: () => v
             <ExternalLink className="h-4 w-4" aria-hidden /> View website
           </Link>
         )}
+        {owner && (
+          // Not a Next.js link: the app is a page of its own, with its own service worker.
+          <a href="/app" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900">
+            <Smartphone className="h-4 w-4" aria-hidden /> Phone app
+          </a>
+        )}
         <Link href="/studio/account" onClick={onNavigate} aria-current={pathname === '/studio/account' ? 'page' : undefined} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900">
           <KeyRound className="h-4 w-4 shrink-0" aria-hidden /> Your account
         </Link>
@@ -140,6 +146,11 @@ export function StudioShell({ children, owner = true }: { children: React.ReactN
               </ol>
             </nav>
 
+            {owner && (
+              <Button asChild variant="ghost" size="icon" className="lg:hidden" aria-label="Open the phone app">
+                <a href="/app"><Smartphone className="h-5 w-5" aria-hidden /></a>
+              </Button>
+            )}
             <Button asChild size="sm" className="rounded-full bg-slate-900 text-white hover:bg-slate-800">
               <Link href={marketing ? '/studio/marketing/campaigns/new' : '/studio/archive/new'}>
                 <Plus className="mr-1 h-4 w-4" aria-hidden /> {marketing ? 'New campaign' : 'Add artwork'}

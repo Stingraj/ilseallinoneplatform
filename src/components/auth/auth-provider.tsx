@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { User } from '@supabase/supabase-js';
+import { forget, waiting } from '@/lib/app/store';
 import { createClient } from '@/lib/supabase/client';
 
 interface AuthContextType {
@@ -40,6 +41,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [supabase.auth]);
 
   const signOut = async () => {
+    // The phone app keeps works and messages on this device. Signing out here has to remove them as well.
+    const kept = await waiting();
+    if (kept && !window.confirm(`${kept === 1 ? 'One change' : `${kept} changes`} made in the phone app on this device did not reach the studio yet. Sign out and lose ${kept === 1 ? 'it' : 'them'}?`)) return;
+    await forget();
     await supabase.auth.signOut();
     setUser(null);
     window.location.href = '/login';

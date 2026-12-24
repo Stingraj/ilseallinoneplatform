@@ -4,7 +4,7 @@ import { FormEvent, Fragment, useCallback, useEffect, useMemo, useState } from '
 import { Check, ChevronDown, ChevronsUpDown, DollarSign, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Artwork, Sale } from '@/lib/types/database';
-import { formatCurrency, getArtworkInventoryNumber } from '@/lib/catalog';
+import { formatCurrency, isSale, getArtworkInventoryNumber } from '@/lib/catalog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -200,7 +200,7 @@ export default function SalesTrackerPage() {
     const current = groups[year] ?? { year, sales: [], totalPrice: 0 };
 
     current.sales.push(sale);
-    current.totalPrice += Number(sale.sale_price ?? 0) || 0;
+    if (isSale(sale)) current.totalPrice += Number(sale.sale_price ?? 0) || 0;
     groups[year] = current;
     return groups;
   }, {})).sort((a, b) => b.year.localeCompare(a.year)), [sales]);
@@ -279,7 +279,7 @@ export default function SalesTrackerPage() {
     await loadSales();
   }
 
-  const formFields = (data: SaleForm, update: (next: SaleForm) => void) => (
+  const formFields = (form: 'new' | 'edit', data: SaleForm, update: (next: SaleForm) => void) => (
     <>
       <div className="space-y-2">
         <Label>Artwork</Label>
@@ -291,27 +291,27 @@ export default function SalesTrackerPage() {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
-          <Label>Date Sold</Label>
-          <Input type="date" value={data.sale_date} onChange={(event) => update({ ...data, sale_date: event.target.value })} />
+          <Label htmlFor={`${form}-date`}>Date Sold</Label>
+          <Input id={`${form}-date`} type="date" value={data.sale_date} onChange={(event) => update({ ...data, sale_date: event.target.value })} />
         </div>
         <div className="space-y-2">
-          <Label>Price</Label>
-          <Input type="number" min="0" step="0.01" value={data.sale_price} onChange={(event) => update({ ...data, sale_price: event.target.value })} />
+          <Label htmlFor={`${form}-price`}>Price</Label>
+          <Input id={`${form}-price`} type="number" min="0" step="0.01" value={data.sale_price} onChange={(event) => update({ ...data, sale_price: event.target.value })} />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
-          <Label>Commission %</Label>
-          <Input type="number" min="0" step="0.01" value={data.commission_percentage} onChange={(event) => update({ ...data, commission_percentage: event.target.value })} />
+          <Label htmlFor={`${form}-commission`}>Commission %</Label>
+          <Input id={`${form}-commission`} type="number" min="0" step="0.01" value={data.commission_percentage} onChange={(event) => update({ ...data, commission_percentage: event.target.value })} />
         </div>
         <div className="space-y-2">
-          <Label>Discount %</Label>
-          <Input type="number" min="0" step="0.01" value={data.discount} onChange={(event) => update({ ...data, discount: event.target.value })} />
+          <Label htmlFor={`${form}-discount`}>Discount %</Label>
+          <Input id={`${form}-discount`} type="number" min="0" step="0.01" value={data.discount} onChange={(event) => update({ ...data, discount: event.target.value })} />
         </div>
       </div>
       <div className="space-y-2">
-        <Label>Buyer</Label>
-        <Input value={data.buyer_name} onChange={(event) => update({ ...data, buyer_name: event.target.value })} />
+        <Label htmlFor={`${form}-buyer`}>Buyer</Label>
+        <Input id={`${form}-buyer`} value={data.buyer_name} onChange={(event) => update({ ...data, buyer_name: event.target.value })} />
       </div>
     </>
   );
@@ -330,7 +330,7 @@ export default function SalesTrackerPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreate} className="space-y-4">
-              {formFields(formData, setFormData)}
+              {formFields('new', formData, setFormData)}
               <Button type="submit" disabled={saving} className="w-full bg-slate-900 text-white">
                 <DollarSign className="mr-2 h-4 w-4" />
                 {saving ? 'Recording...' : 'Record Sale'}
@@ -363,7 +363,7 @@ export default function SalesTrackerPage() {
                     onClick={() => setExpandedYear(expandedYear === summary.year ? null : summary.year)}
                   >
                     <span className="font-semibold text-slate-900">
-                      {summary.year} ({summary.sales.length} sold)
+                      {summary.year} ({summary.sales.filter(isSale).length} sold)
                     </span>
                     <span className="flex items-center gap-3">
                       <span className="font-semibold text-slate-900">{formatCurrency(summary.totalPrice)}</span>
@@ -400,7 +400,7 @@ export default function SalesTrackerPage() {
                                       <div className="h-9 w-9 rounded bg-slate-200" />
                                     )}
                                   </td>
-                                  <td className="py-3 pr-3">{sale.artworks?.title || 'Artwork removed'}</td>
+                                  <td className="py-3 pr-3">{sale.artworks?.title || 'Artwork removed'}{!isSale(sale) && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{sale.status === 'reserved' ? 'Reserved, not counted' : 'Not sold yet, not counted'}</span>}</td>
                                   <td className="py-3 pr-3">{sale.sale_date}</td>
                                   <td className="py-3 pr-3">{formatCurrency(sale.sale_price)}</td>
                                   <td className="py-3 pr-3">{sale.buyer_name || '-'}</td>
@@ -408,8 +408,8 @@ export default function SalesTrackerPage() {
                                   <td className="py-3 pr-3">{Number(sale.commission_percentage ?? 0)}%</td>
                                   <td className="py-3 pr-3 font-semibold">{formatCurrency(calculateTotalRevenue(sale))}</td>
                                   <td className="py-3 pr-3 whitespace-nowrap">
-                                    <Button variant="ghost" size="icon" onClick={() => startEditing(sale)}><Pencil className="h-3.5 w-3.5" /></Button>
-                                    <Button variant="ghost" size="icon" className="text-red-600" onClick={() => removeSale(sale.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                    <Button variant="ghost" size="icon" aria-label={`Edit the sale of ${sale.artworks?.title ?? 'a removed artwork'}`} onClick={() => startEditing(sale)}><Pencil className="h-3.5 w-3.5" /></Button>
+                                    <Button variant="ghost" size="icon" className="text-red-600" aria-label={`Remove the sale of ${sale.artworks?.title ?? 'a removed artwork'}`} onClick={() => removeSale(sale.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                                   </td>
                                 </tr>
 
@@ -417,7 +417,7 @@ export default function SalesTrackerPage() {
                                   <tr>
                                     <td colSpan={9} className="border-t border-slate-100 p-4">
                                       <form onSubmit={saveEdit} className="grid gap-3 md:grid-cols-2">
-                                        {formFields(editData, setEditData)}
+                                        {formFields('edit', editData, setEditData)}
                                         <div className="col-span-full flex justify-end gap-2">
                                           <Button type="button" variant="outline" onClick={() => setEditingSaleId(null)}>Cancel</Button>
                                           <Button type="submit">Save changes</Button>

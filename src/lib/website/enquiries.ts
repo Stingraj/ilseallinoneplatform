@@ -1,8 +1,10 @@
 import 'server-only';
 
 import { createHash } from 'node:crypto';
+import { after } from 'next/server';
 import { z } from 'zod';
 import { getServiceRoleClient } from '@/lib/supabase-server';
+import { tellAboutEnquiry } from '@/lib/app/notify';
 import { notifyAutomation } from '@/lib/email/automations';
 import { joinStudioNewsletter } from '@/lib/marketing/public';
 import { NEWSLETTER_WORDING, type FormState } from './forms';
@@ -117,12 +119,15 @@ export async function recordEnquiry(input: z.infer<typeof enquirySchema>, ip: st
     message: input.message,
     source_page: input.sourcePage ?? null,
     ip_hash: ipHash,
-  });
+  }).select('id').single();
   if (enquiry.error && !isMissing(enquiry.error)) {
     return { status: 'error', message: 'Your message could not be sent. Please try again.' };
   }
 
   if (!enquiry.error) {
+    const { id } = enquiry.data;
+    // The visitor does not have to wait until the phone and the inbox have been reached.
+    after(() => tellAboutEnquiry({ id, name: input.name, email: input.email, message: input.message, artwork: input.artworkTitle ?? null }));
     await admin
       .from('contact_interactions')
       .insert({

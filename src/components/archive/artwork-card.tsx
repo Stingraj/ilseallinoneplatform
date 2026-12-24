@@ -27,6 +27,7 @@ function getStatusBadgeClasses(status: string) {
       return 'bg-red-50 text-red-700 border border-red-100';
     case 'Private':
       return 'bg-slate-100 text-slate-700 border border-slate-200';
+    case 'Reserved':
     case 'On Loan':
       return 'bg-amber-50 text-amber-700 border border-amber-100';
     default:

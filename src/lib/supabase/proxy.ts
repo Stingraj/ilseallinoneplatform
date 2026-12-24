@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isStudioOwner } from '@/lib/auth/owner';
+import { safeNext } from '@/lib/auth/next-page';
 import { signedIn } from '@/lib/auth/two-step';
 
 const LEGACY_DASHBOARD_ROUTES: [RegExp, string][] = [
@@ -82,7 +83,11 @@ export async function updateSession(request: NextRequest) {
     return send('/login', user ? '?error=not-owner' : `?next=${encodeURIComponent(pathname)}`);
   }
 
-  if (pathname === '/login' && isStudioOwner(user)) return send('/studio');
+  // Somebody who is signed in already goes where they were going.
+  if (pathname === '/login' && isStudioOwner(user)) {
+    const next = new URL(safeNext(request.nextUrl.searchParams.get('next')), request.nextUrl.origin);
+    return send(next.pathname, next.search);
+  }
 
   return response;
 }

@@ -2,9 +2,11 @@ import { Artwork, ArtistProfileRow } from '@/lib/types/database';
 
 export const ARTWORK_STATUS_OPTIONS = [
   'Available',
+  'Reserved',
   'Sold',
   'Private',
   'On Loan',
+  'Archived',
 ] as const;
 
 export const RAW_STATUS_FILTER_OPTIONS = [
@@ -41,6 +43,9 @@ export const DEFAULT_CATALOG_SETTINGS: CatalogSettings = {
   sortOrder: 'custom',
 };
 
+/** A lead or a reservation is a hope, not a sale: neither belongs in the figures. */
+export const isSale = (sale: { status?: string | null }) => !['lead', 'reserved'].includes(sale.status ?? '');
+
 export function isArtworkStatus(value: string): value is ArtworkStatus {
   return ARTWORK_STATUS_OPTIONS.includes(value as ArtworkStatus);
 }
@@ -51,7 +56,7 @@ export function normalizeArtworkStatus(value: string | null | undefined): Artwor
 }
 
 export function isNotForSaleArtwork(artwork: Artwork) {
-  return ['Private', 'On Loan'].includes(normalizeArtworkStatus(artwork.status));
+  return ['Private', 'On Loan', 'Archived'].includes(normalizeArtworkStatus(artwork.status));
 }
 
 export function matchesStatusTab(artwork: Artwork, tab: StatusTabValue) {

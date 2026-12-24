@@ -74,6 +74,17 @@ Cost: reading 20,000 contacts took 0.14 seconds instead of 0.09 on a local copy.
 
 Rollback: `supabase/rollback/20261223000400_two_step_sign_in.down.sql`, before the marketing rollback.
 
+## 20261224000000: phone app
+
+**Not applied.** Needs `20261025000100` and the marketing files. It adds one table and one column, and changes nothing that exists:
+
+- `app_devices`: the phones that get notifications. Only the server can read it, not even a signed-in owner.
+- `contact_interactions.enquiry_id`: which message a reply belongs to. When a message is deleted, the note stays with the person.
+
+Without this file the app still opens and works. Notifications stay off, replies cannot be noted, and the app names the missing file.
+
+Rollback: `supabase/rollback/20261224000000_phone_app.down.sql`, first of all. Phones have to be registered again afterwards.
+
 ## Known items to check against the live database
 
 - Live policy names may differ from the migration history; `drop policy if exists` covers renamed ones, but run `get_advisors` / list policies on staging before production.

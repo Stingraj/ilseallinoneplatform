@@ -15,6 +15,9 @@ function key(purpose: string): Buffer {
   return Buffer.from(hkdfSync('sha256', secret, 'marketing', purpose, 32));
 }
 
+/** A key for one purpose elsewhere in this project. */
+export const derive = (purpose: string) => key(purpose);
+
 const mac = (purpose: string, body: string) => createHmac('sha256', key(purpose)).update(body).digest().subarray(0, 18).toString('base64url');
 
 /** purpose keeps a token for one job from working for another: an open pixel can never unsubscribe anyone. */
