@@ -3,12 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { safeNext } from '@/lib/auth/next-page';
 import { createClient } from '@/lib/supabase/client';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import Link from 'next/link';
+import { SignInFrame } from '@/components/auth/sign-in-frame';
+import { Btn, Field, Notice } from '@/components/phone/ui';
 
 const nextPage = () => safeNext(new URLSearchParams(window.location.search).get('next'));
 
@@ -38,7 +34,7 @@ export default function LoginPage() {
     });
 
     if (error) {
-      setError(error.message);
+      setError(error.code === 'invalid_credentials' ? 'That email and password do not belong together. Try again, or let us email you a link.' : error.message);
       setLoading(false);
     } else {
       window.location.href = nextPage();
@@ -86,92 +82,22 @@ export default function LoginPage() {
 
   if (magicLinkSent) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <Card className="w-full max-w-md bg-white border-gray-100">
-          <CardHeader className="text-center pb-4">
-            <CardTitle className="text-xl font-medium text-gray-900 mb-2">Check your email</CardTitle>
-            <CardDescription className="text-gray-500">
-              If {email} has an account, a link is on its way.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-center text-sm text-gray-500">
-            Open the link in the email on this device to go on.
-          </CardContent>
-        </Card>
-      </div>
+      <SignInFrame title="Check your email" intro={`If ${email} has an account, a link is on its way. Open it on this device to go on.`}>
+        <Btn onClick={() => setMagicLinkSent(false)}>Back to sign in</Btn>
+      </SignInFrame>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-      <Card className="w-full max-w-md bg-white border-gray-100">
-        <CardHeader className="text-center pb-4">
-          <Link href="/" className="inline-block mb-6">
-            <span className="text-2xl font-medium text-gray-900">Ilse Sørensen Murdock</span>
-          </Link>
-          <CardTitle className="text-xl font-medium text-gray-900">Sign in</CardTitle>
-          <CardDescription className="text-gray-500">
-            To your studio
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleEmailLogin} className="space-y-4">
-            {error && (
-              <Alert variant="destructive" className="bg-red-50 border-red-200 text-red-800">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-sm font-medium text-gray-700">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="username"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="bg-white border-gray-200 focus:border-gray-900"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password" className="text-sm font-medium text-gray-700">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="bg-white border-gray-200 focus:border-gray-900"
-              />
-            </div>
-            <Button
-              type="submit"
-              className="w-full bg-gray-900 text-white hover:bg-gray-800"
-              disabled={loading}
-            >
-              {loading ? 'Signing in...' : 'Sign in'}
-            </Button>
-            <button type="button" onClick={handleForgotten} disabled={loading} className="mx-auto block min-h-8 text-sm text-gray-600 underline underline-offset-4">Forgot your password, or never had one?</button>
-          </form>
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-100"></div>
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white px-2 text-gray-400">Or</span>
-            </div>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleMagicLink}
-            disabled={loading}
-            className="w-full border-gray-200 text-gray-600 hover:bg-gray-50"
-          >
-            Email me a link to sign in
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
+    <SignInFrame title="Sign in" intro="To your studio.">
+      <form onSubmit={handleEmailLogin} className="flex flex-col gap-5">
+        {error && <Notice tone="problem">{error}</Notice>}
+        <Field id="email" label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Field id="password" label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Btn type="submit" look="main" disabled={loading}>{loading ? 'One moment' : 'Sign in'}</Btn>
+        <Btn onClick={handleMagicLink} disabled={loading}>Email me a link to sign in</Btn>
+        <Btn look="quiet" onClick={handleForgotten} disabled={loading}>Forgot your password, or never had one?</Btn>
+      </form>
+    </SignInFrame>
   );
 }

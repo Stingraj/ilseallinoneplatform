@@ -30,6 +30,9 @@ export function Cap({ color = 'currentColor', className, children }: { color?: s
   );
 }
 
+/** The little house of the website on a pink cap: the studio's sign. */
+export const StudioCap = ({ className }: { className?: string }) => <Cap color="#D6009A" className={className}><g transform="translate(32 31.5) scale(.96) translate(-16.200 -16)" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" stroke="#fff"><path d="M5.200 14.600 15.600 4.400c.4-.4.9-.3 1.300.1l10 10.300M7.600 13.200c-.3 4.400-.2 9-.1 14.100 5.600.3 11.400.2 17-.1.2-4.600.2-9.400-.2-13.900M13.200 27c-.2-3-.2-5.600.1-8.300 1.900-.2 3.700-.2 5.500.1.2 2.800.1 5.400 0 8.200M21.300 8.600c0-1.500 0-2.600.1-3.900h2.500c.1 2.100 0 4.200 0 6.400" /></g></Cap>;
+
 export const STATUS: Record<Status, { color: string; label: string }> = {
   Available: { color: '#2E8F57', label: 'Available' },
   Reserved: { color: '#D99A00', label: 'Reserved' },
@@ -54,11 +57,12 @@ export const button = (look: 'main' | 'plain' | 'quiet' = 'plain') => cn(
 export const input = 'block min-h-12 w-full rounded-lg border border-[#8E8982] bg-white px-3.5 py-2.5 text-[17px] text-ink placeholder:text-[#77726B] focus:border-ink focus:outline focus:outline-2 focus:outline-ink';
 
 export function Field({ label, hint, error, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string | null }) {
-  const id = useId();
+  const own = useId();
+  const id = rest.id ?? own;
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 block text-[15px] font-medium text-ink">{label}</label>
-      <input id={id} aria-describedby={error || hint ? `${id}-note` : undefined} aria-invalid={error ? true : undefined} {...rest} className={cn(input, error && 'border-signal')} />
+      <input aria-describedby={error || hint ? `${id}-note` : undefined} aria-invalid={error ? true : undefined} {...rest} id={id} className={cn(input, error && 'border-signal')} />
       {(error || hint) && <p id={`${id}-note`} className={cn('mt-1.5 text-[15px]', error ? 'text-signal' : 'text-stone')}>{error || hint}</p>}
     </div>
   );

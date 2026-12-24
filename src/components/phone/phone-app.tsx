@@ -17,7 +17,7 @@ import { InstallHelp, More, watchForInstall } from './more';
 import { PaintingScreen } from './painting';
 import { go, useScreen, useScreenChange } from './nav';
 import { isWaiting, Today } from './today';
-import { Btn, button, Cap, Notice, Title } from './ui';
+import { Btn, button, Cap, Notice, StudioCap, Title } from './ui';
 import { Refused, Show, Works, WorkScreen } from './works';
 
 const SETUP: Record<string, string> = { '20261224000000_phone_app.sql': 'Notifications and the history of your replies', '20261225000000_painting.sql': 'The painting diary and your painting time' };
@@ -67,7 +67,7 @@ function Door({ state }: { state: State }) {
   const leave = async () => { await forget(); await endSession(createClient(), 'local'); left(); window.location.href = '/login?next=/app'; };
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 px-5 py-16">
-      <Cap color="#D6009A" className="h-24 w-24"><g transform="translate(32 31.5) scale(.96) translate(-16.200 -16)" {...pen} stroke="#fff"><path d="M5.200 14.600 15.600 4.400c.4-.4.9-.3 1.300.1l10 10.300M7.600 13.200c-.3 4.400-.2 9-.1 14.100 5.600.3 11.400.2 17-.1.2-4.600.2-9.400-.2-13.900M13.200 27c-.2-3-.2-5.600.1-8.300 1.900-.2 3.700-.2 5.500.1.2 2.800.1 5.400 0 8.200M21.300 8.600c0-1.500 0-2.600.1-3.900h2.500c.1 2.100 0 4.200 0 6.400" /></g></Cap>
+      <StudioCap className="h-24 w-24" />
       {state.session === 'leaving' ? <p role="status" className="font-hand text-[28px] font-bold">Signing out</p> : state.session === 'signed-out' ? (<><Title>Your studio, on your phone</Title><p className="text-[17px] leading-snug text-stone">Photograph a painting and it is in your archive. Answer messages from your website. It works without a signal too.</p><a href="/login?next=/app" className={button('main')}>Sign in</a><InstallHelp /></>)
         : state.session === 'refused' ? (<><Title>This account is not the studio’s</Title><p className="text-[17px] leading-snug text-stone">The app is only for the person who owns the studio. Sign in with that account.</p><Btn look="main" onClick={() => void leave()}>Use another account</Btn></>)
           : state.offline || (state.problem && !state.busy) ? (<><Title>{state.offline ? 'No connection to the studio' : 'Your studio did not open'}</Title><p className="text-[17px] leading-snug text-stone">{state.problem ?? 'Your phone keeps nothing of the studio yet. Open the app once with a signal, and from then on it works without.'}</p><Btn look="main" disabled={state.busy} onClick={() => void sync()}>Try again</Btn></>)

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { Door } from '@/components/marketing/door';
+import { SignInFrame } from '@/components/auth/sign-in-frame';
 import { safeNext } from '@/lib/auth/next-page';
 import { signedIn } from '@/lib/auth/two-step';
 import { createClient } from '@/lib/supabase/server';
@@ -15,5 +15,5 @@ export default async function CodePage({ searchParams }: { searchParams: Promise
   const { user, waiting } = await signedIn(await createClient());
   if (!waiting) redirect(user ? next : '/login');
   const apps = (waiting.factors ?? []).filter((f) => f.status === 'verified' && f.factor_type === 'totp').map((f) => f.id);
-  return <Door name="Ilse Sørensen Murdock" title="Enter your code"><CodeForm apps={apps} email={waiting.email ?? ''} next={next} /></Door>;
+  return <SignInFrame title="Enter your code"><CodeForm apps={apps} email={waiting.email ?? ''} next={next} /></SignInFrame>;
 }
