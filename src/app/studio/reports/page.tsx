@@ -22,7 +22,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const report = await loadReport(client, name, range, settings);
   const year = Number(today.slice(0, 4));
   const link = (change: Partial<{ report: ReportName; from: string; to: string }>) => `?${new URLSearchParams({ report: name, ...range, ...change })}`;
-  const cell = (value: string | number | null, i: number) => (value === null || value === '' ? '–' : report.numbers.includes(i) ? Number(value).toLocaleString('en-GB') : /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? longDay(String(value), settings.locale) : value);
+  const cell = (value: string | number | null, i: number) => (value === null || value === '' ? '–' : report.numbers.includes(i) ? Number(value).toLocaleString('en-GB', { minimumFractionDigits: name === 'exhibitions' ? 0 : 2 }) : /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? longDay(String(value), settings.locale) : value);
   const file = new URLSearchParams({ report: name, ...range });
   const chip = (on: boolean) => cn('rounded-full px-4 py-1.5 text-sm font-medium', on ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 hover:text-slate-900');
 
