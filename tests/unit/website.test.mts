@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupCollections, slugify, sortArtworks, toPublicArtwork, toPublicProfile } from '../../src/lib/website/mappers.ts';
+import { slugify } from '../../src/lib/slug.ts';
+import { groupCollections, sortArtworks, toPublicArtwork, toPublicProfile } from '../../src/lib/website/mappers.ts';
 
 test('only allow-listed fields reach the public model', () => {
   const artwork = toPublicArtwork({
@@ -24,6 +25,8 @@ test('slugs fall back to the existing ID before the migration adds them', () => 
   assert.equal(toPublicArtwork({ id: 'uuid-1', title: 'x' }).slug, 'uuid-1');
   assert.equal(toPublicArtwork({ id: 'uuid-1', title: 'x', slug: 'x-abc123' }).slug, 'x-abc123');
   assert.equal(slugify('Lys over Jylland – Ø'), 'lys-over-jylland-o');
+  assert.equal(slugify('Ilse Sørensen Murdock'), 'ilse-sorensen-murdock');
+  assert.equal(slugify('Café Élan'), 'cafe-elan');
 });
 
 test('collections group by collection, then series', () => {

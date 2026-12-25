@@ -8,7 +8,7 @@ import { cash, day, personName as nameOf } from '@/components/marketing/style';
 import { Badge, Btn, ConfirmBtn, Status, useAct } from '@/components/marketing/ui';
 import type { Contact } from '@/lib/marketing/types';
 
-export function AudienceTable({ contacts, currency, mayEdit }: { contacts: Contact[]; currency: string; mayEdit: boolean }) {
+export function AudienceTable({ contacts, currency, timezone, mayEdit }: { contacts: Contact[]; currency: string; timezone: string; mayEdit: boolean }) {
   const { lists } = useResources();
   const [chosen, setChosen] = useState<string[]>([]);
   const [kind, setKind] = useState<'tag' | 'untag' | 'list' | 'unlist'>('tag');
@@ -41,7 +41,7 @@ export function AudienceTable({ contacts, currency, mayEdit }: { contacts: Conta
                 <td className="max-w-[18rem] px-4 py-3"><Link href={`/studio/marketing/audience/${c.id}`} className="block truncate font-semibold text-slate-900 hover:underline">{nameOf(c)}</Link>{nameOf(c) !== c.email && <span className="block truncate text-xs text-slate-500">{c.email ?? c.phone}</span>}</td>
                 <td className="px-3 py-3"><Status value={c.status} /></td>
                 <td className="max-w-[14rem] px-3 py-3"><div className="flex flex-wrap gap-1">{c.tags.slice(0, 3).map((t) => <Badge key={t}>{t}</Badge>)}{c.tags.length > 3 && <span className="text-xs text-slate-500">+{c.tags.length - 3}</span>}</div></td>
-                <td className="px-3 py-3 capitalize text-slate-700">{c.lifecycle === 'vip' ? 'VIP' : c.lifecycle.replace('_', ' ')}</td><td className="px-3 py-3 text-right tabular-nums">{Number(c.total_spent) ? cash(Number(c.total_spent), currency) : '–'}</td><td className="px-3 py-3 text-right text-slate-600">{day(c.last_open_at)}</td>
+                <td className="px-3 py-3 capitalize text-slate-700">{c.lifecycle === 'vip' ? 'VIP' : c.lifecycle.replace('_', ' ')}</td><td className="px-3 py-3 text-right tabular-nums">{Number(c.total_spent) ? cash(Number(c.total_spent), currency) : '–'}</td><td className="px-3 py-3 text-right text-slate-600">{day(c.last_open_at, timezone)}</td>
               </tr>
             ))}
           </tbody>

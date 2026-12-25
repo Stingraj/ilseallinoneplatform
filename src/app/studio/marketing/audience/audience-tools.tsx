@@ -8,6 +8,7 @@ import { useFilters } from '@/components/marketing/list-tools';
 import { useResources } from '@/components/marketing/resources';
 import { Btn, CheckField, ConfirmBtn, IconBtn, Panel, SelectField, TagsField, TextField, useAct } from '@/components/marketing/ui';
 import { cn } from '@/lib/utils';
+import { slugify } from '@/lib/slug';
 
 export function AddContact() {
   const { lists, tags } = useResources();
@@ -52,7 +53,7 @@ export function ListsPanel({ lists, fields, current }: { lists: { id: string; na
         <p className="mb-3 text-xs text-slate-500">Extra details per contact, for segments and personal text.</p>
         <ul className="mb-3 space-y-1.5 text-sm text-slate-700">{fields.map((f) => <li key={f.key} className="flex justify-between gap-2"><span className="truncate">{f.label}</span><code className="text-xs text-slate-500">{f.key}</code></li>)}{!fields.length && <li className="text-slate-500">None yet.</li>}</ul>
         {canEdit && (
-          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const key = field.label.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 40) || 'field'; run(() => saveRow('fields', null, { key, label: field.label, type: field.type, options: field.options.split(',').map((o) => o.trim()).filter(Boolean) }), { done: 'Field added.', then: () => setField({ label: '', type: 'text', options: '' }) }); }}>
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const key = slugify(field.label).replace(/-/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 40) || 'field'; run(() => saveRow('fields', null, { key, label: field.label, type: field.type, options: field.options.split(',').map((o) => o.trim()).filter(Boolean) }), { done: 'Field added.', then: () => setField({ label: '', type: 'text', options: '' }) }); }}>
             <TextField label="Name" required value={field.label} placeholder="Favourite medium" onChange={(e) => setField({ ...field, label: e.target.value })} /><SelectField label="Kind" value={field.type} options={TYPES} onChange={(e) => setField({ ...field, type: e.target.value })} />
             {field.type === 'dropdown' && <TextField label="Choices, with commas" value={field.options} onChange={(e) => setField({ ...field, options: e.target.value })} />}
             <Btn type="submit" small variant="secondary" busy={busy}>Add field</Btn>

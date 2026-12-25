@@ -111,15 +111,22 @@ export async function recordEnquiry(input: z.infer<typeof enquirySchema>, ip: st
       .then(() => undefined, () => undefined);
   }
 
-  const enquiry = await admin.from('enquiries').insert({
+  const record = (artwork: string | null) => admin.from('enquiries').insert({
     contact_id: contactId,
-    artwork_id: input.artworkId ?? null,
+    artwork_id: artwork,
     name: input.name,
     email: input.email,
     message: input.message,
     source_page: input.sourcePage ?? null,
     ip_hash: ipHash,
   }).select('id').single();
+  let artworkId = input.artworkId ?? null;
+  let enquiry = await record(artworkId);
+  if (artworkId && enquiry.error?.code === '23503') {
+    // The work was deleted while the visitor still had its page open. The message must arrive all the same.
+    artworkId = null;
+    enquiry = await record(null);
+  }
   if (enquiry.error && !isMissing(enquiry.error)) {
     return { status: 'error', message: 'Your message could not be sent. Please try again.' };
   }
@@ -134,12 +141,12 @@ export async function recordEnquiry(input: z.infer<typeof enquirySchema>, ip: st
         contact_id: contactId,
         kind: 'enquiry',
         summary: input.artworkTitle ? `Enquired about "${input.artworkTitle}"` : 'Sent a website enquiry',
-        artwork_id: input.artworkId ?? null,
+        artwork_id: artworkId,
       })
       .then(() => undefined, () => undefined);
     await admin
       .from('analytics_events')
-      .insert({ event: 'enquiry', path: input.sourcePage ?? null, artwork_id: input.artworkId ?? null })
+      .insert({ event: 'enquiry', path: input.sourcePage ?? null, artwork_id: artworkId })
       .then(() => undefined, () => undefined);
   }
 

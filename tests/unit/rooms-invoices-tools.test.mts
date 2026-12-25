@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRoomToken, hashRoomToken, isWellFormedToken, passcodeProof, roomState, safeEqual } from '../../src/lib/viewing-rooms/tokens.ts';
+import { readFileSync, readdirSync } from 'node:fs';
+import { createRoomToken, hashRoomToken, isWellFormedToken, passcodeProof, roomSecret, roomState, safeEqual } from '../../src/lib/viewing-rooms/tokens.ts';
 import { invoiceTotals, nextInvoiceNumber } from '../../src/lib/invoices/totals.ts';
 import { formatBytes, safeFileName, savingPercent } from '../../src/lib/tools/format.ts';
+import { submitted } from '../../src/lib/studio/submit.ts';
 import { isStudioOwner } from '../../src/lib/auth/owner.ts';
 
 test('room tokens are random, well-formed, and stored only as hashes', () => {
@@ -29,6 +31,15 @@ test('passcode proof is bound to the room and the secret', () => {
   assert.ok(safeEqual('abc', 'abc'));
   assert.ok(!safeEqual('abc', 'abd'));
   assert.ok(!safeEqual('abc', 'abcd'));
+});
+
+test('a passcode room can be opened without a key of its own, as long as the platform has one', () => {
+  assert.equal(roomSecret({ VIEWING_ROOM_SECRET: 'own', MARKETING_SECRET: 'platform' }), 'own');
+  const derived = roomSecret({ VIEWING_ROOM_SECRET: '', MARKETING_SECRET: 'platform' });
+  assert.ok(derived && derived.length >= 32 && derived !== 'platform');
+  assert.equal(derived, roomSecret({ MARKETING_SECRET: 'platform' }));
+  assert.notEqual(derived, roomSecret({ MARKETING_SECRET: 'another' }));
+  assert.equal(roomSecret({}), null);
 });
 
 test('invoice totals round to cents and add tax only when set', () => {
@@ -58,4 +69,24 @@ test('only listed owner emails may use the studio', () => {
   assert.equal(isStudioOwner({ email: 'stranger@example.com' }), false);
   assert.equal(isStudioOwner(null), false);
   if (previous === undefined) delete process.env.STUDIO_OWNER_EMAILS; else process.env.STUDIO_OWNER_EMAILS = previous;
+});
+
+test('a studio form is handled in the browser and never emptied by itself', () => {
+  let prevented = false;
+  const form = { reset: () => assert.fail('the form was emptied') };
+  const original = globalThis.FormData;
+  globalThis.FormData = class { of: unknown; constructor(of: unknown) { this.of = of; } } as never;
+  try {
+    let got: unknown[] = [];
+    submitted((data, target) => { got = [data, target]; })({ preventDefault: () => { prevented = true; }, currentTarget: form } as never);
+    assert.ok(prevented);
+    assert.equal((got[0] as { of: unknown }).of, form);
+    assert.equal(got[1], form);
+  } finally { globalThis.FormData = original; }
+});
+
+test('no studio form uses a form action, because React empties such a form after every answer, a refusal included', () => {
+  const files = readdirSync('src/app/studio', { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx'));
+  assert.ok(files.length > 50);
+  assert.deepEqual(files.filter((file) => /<form[^>]*\saction=\{/.test(readFileSync(`src/app/studio/${file}`, 'utf8'))), []);
 });

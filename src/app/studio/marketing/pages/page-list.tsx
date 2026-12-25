@@ -8,8 +8,9 @@ import { TemplateCard } from '@/components/marketing/template-card';
 import { Btn, ConfirmBtn, IconBtn, TextField, useAct } from '@/components/marketing/ui';
 import { emptyDesign, STARTERS } from '@/lib/marketing/design';
 import type { Theme } from '@/lib/marketing/types';
+import { slugify } from '@/lib/slug';
 
-export const slugOf = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'page';
+export const slugOf = (name: string) => slugify(name).slice(0, 70) || 'page';
 
 export function NewPage({ starters, open: start, brand }: { starters: { key: string; name: string; description: string; html: string }[]; open: boolean; brand: Partial<Theme> }) {
   const [open, setOpen] = useState(start);

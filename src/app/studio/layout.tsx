@@ -17,7 +17,7 @@ export default async function StudioLayout({ children }: { children: React.React
   return (
     <AuthProvider>
       <StudioShell owner={isStudioOwner(user)}>{children}</StudioShell>
-      <Toaster position="bottom-right" />
+      <Toaster position="top-center" offset={72} mobileOffset={72} />
     </AuthProvider>
   );
 }

@@ -20,7 +20,7 @@ export default async function DuplicatesPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Duplicates" description="Contacts that look like the same person. Merging keeps the history of both." />
-      <Duplicates pairs={pairs.flatMap((p) => (by.has(p.a) && by.has(p.b) ? [{ a: by.get(p.a)!, b: by.get(p.b)!, reason: p.reason }] : []))} />
+      <Duplicates timezone={w.timezone} pairs={pairs.flatMap((p) => (by.has(p.a) && by.has(p.b) ? [{ a: by.get(p.a)!, b: by.get(p.b)!, reason: p.reason }] : []))} />
     </div>
   );
 }

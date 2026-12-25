@@ -30,12 +30,13 @@ import { randomToken, seal, sha256, unseal } from '@/lib/marketing/tokens';
 import type { Contact, Design } from '@/lib/marketing/types';
 import { checkUrl, safeFetch } from '@/lib/marketing/url-guard';
 import { XMLParser } from 'fast-xml-parser';
+import { slugify } from '@/lib/slug';
 
 const ID = z.uuid();
 const EMAIL = z.email('Enter an email address such as name@example.com.').max(254).transform((x) => x.toLowerCase());
 const refresh = () => revalidatePath('/studio/marketing', 'layout');
 const parse = <T>(schema: z.ZodType<T>, value: unknown): T => { const r = schema.safeParse(value); if (!r.success) throw new Refused(r.error.issues[0]?.message ?? 'Some values are not right.'); return r.data; };
-const slugOf = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'workspace';
+const slugOf = (name: string) => slugify(name).slice(0, 40) || 'workspace';
 
 /* ── Workspaces and people ──────────────────────────────────────────────────────────────────────────── */
 

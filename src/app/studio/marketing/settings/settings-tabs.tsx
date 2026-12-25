@@ -134,7 +134,7 @@ function Domains({ domains, site, emailService, role }: Props) {
   );
 }
 
-function Team({ members, invites, me, role }: Props) {
+function Team({ workspace: w, members, invites, me, role }: Props) {
   const [email, setEmail] = useState('');
   const [as, setAs] = useState<'admin' | 'editor' | 'viewer'>('editor');
   const [link, setLink] = useState('');
@@ -153,11 +153,11 @@ function Team({ members, invites, me, role }: Props) {
         <ul className="divide-y divide-slate-100">
           {members.map((x) => (
             <li key={x.user_id} className="flex flex-wrap items-center gap-3 py-3">
-              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{x.email}{x.user_id === me && ' (you)'}</span><span className="text-xs text-slate-500">Since {day(x.created_at)}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{x.email}{x.user_id === me && ' (you)'}</span><span className="text-xs text-slate-500">Since {day(x.created_at, w.timezone)}</span></span>
               {x.role === 'owner' ? <Badge tone="blue">Owner</Badge> : <><select aria-label={`Role of ${x.email}`} value={x.role} disabled={busy || (x.role === 'admin' && role !== 'owner' && x.user_id !== me)} onChange={(e) => run(() => changeMember(x.user_id, e.target.value as 'editor'), { done: 'Role changed.' })} className="h-9 rounded-lg border border-slate-300 bg-white px-2 pr-7 text-sm">{ROLES.map((r) => <option key={r.value} value={r.value}>{r.label.split(':')[0]}</option>)}</select><ConfirmBtn small variant="ghost" title={`Remove ${x.email}?`} text="They lose access right away. Their work stays." confirm="Remove" aria-label={`Remove ${x.email}`} onConfirm={() => run(() => changeMember(x.user_id, 'remove'), { done: 'Removed.' })}><Trash2 className="h-4 w-4" aria-hidden /></ConfirmBtn></>}
             </li>
           ))}
-          {invites.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-3 py-3 text-sm"><span className="min-w-0 flex-1 truncate text-slate-700">{x.email} <span className="text-slate-500">invited as {x.role}, until {day(x.expires_at)}</span></span><Btn small variant="ghost" busy={busy} onClick={() => run(() => cancelInvite(x.id), { done: 'Invitation withdrawn.' })}>Withdraw</Btn></li>)}
+          {invites.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-3 py-3 text-sm"><span className="min-w-0 flex-1 truncate text-slate-700">{x.email} <span className="text-slate-500">invited as {x.role}, until {day(x.expires_at, w.timezone)}</span></span><Btn small variant="ghost" busy={busy} onClick={() => run(() => cancelInvite(x.id), { done: 'Invitation withdrawn.' })}>Withdraw</Btn></li>)}
         </ul>
       </Panel>
     </div>

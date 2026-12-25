@@ -3,7 +3,7 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { getServiceRoleClient } from '@/lib/supabase-server';
 import { formatPrice } from '@/lib/website/mappers';
-import { hashRoomToken, isWellFormedToken, passcodeProof, roomState, type RoomState } from './tokens';
+import { hashRoomToken, isWellFormedToken, passcodeProof, roomSecret, roomState, type RoomState } from './tokens';
 
 export interface RoomArtwork {
   id: string;
@@ -26,7 +26,7 @@ export type RoomResult =
 export const roomCookieName = (roomId: string) => `vr_${roomId.slice(0, 8)}`;
 
 export function viewingRoomSecret(): string | null {
-  return process.env.VIEWING_ROOM_SECRET ?? null;
+  return roomSecret({ VIEWING_ROOM_SECRET: process.env.VIEWING_ROOM_SECRET, MARKETING_SECRET: process.env.MARKETING_SECRET });
 }
 
 /** Validates a link token server-side. Rooms are invisible to the anonymous Supabase role. */

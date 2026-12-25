@@ -11,7 +11,7 @@ import type { Integration } from '@/lib/marketing/integrations';
 export interface Connected { slot: string; id: string; config: Record<string, string>; status: string; error: string | null; checkedAt: string | null }
 const ICONS: Record<string, LucideIcon> = { 'Email delivery': Send, Messaging: MessageSquare, Social: Building2, Advertising: Megaphone, Shops: ShoppingBag, AI: Bot, Automation: Workflow };
 
-export function IntegrationGrid({ integrations, connected, mayEdit, hooks, workspaceId }: { integrations: Integration[]; connected: Connected[]; mayEdit: boolean; hooks: string; workspaceId: string }) {
+export function IntegrationGrid({ integrations, connected, mayEdit, hooks, workspaceId, timezone }: { integrations: Integration[]; connected: Connected[]; mayEdit: boolean; hooks: string; workspaceId: string; timezone: string }) {
   const [open, setOpen] = useState<Integration | null>(null);
   const [category, setCategory] = useState('all');
   const of = (i: Integration) => connected.find((c) => c.slot === i.slot && c.id === i.id);
@@ -36,13 +36,13 @@ export function IntegrationGrid({ integrations, connected, mayEdit, hooks, works
       </ul>
       {!mayEdit && <p className="text-sm text-slate-600">Only admins can change integrations.</p>}
       <Sheet open={Boolean(open)} onOpenChange={(on) => !on && setOpen(null)}>
-        <SheetContent className="w-full overflow-y-auto bg-white sm:max-w-lg">{open && <ConnectForm key={open.id} integration={open} connected={of(open)} replaces={connected.find((c) => c.slot === open.slot && c.id !== open.id)?.id} hook={`${hooks}/${open.id}/${workspaceId}`} onClose={() => setOpen(null)} names={Object.fromEntries(integrations.map((i) => [i.id, i.name]))} />}</SheetContent>
+        <SheetContent className="w-full overflow-y-auto bg-white sm:max-w-lg">{open && <ConnectForm key={open.id} timezone={timezone} integration={open} connected={of(open)} replaces={connected.find((c) => c.slot === open.slot && c.id !== open.id)?.id} hook={`${hooks}/${open.id}/${workspaceId}`} onClose={() => setOpen(null)} names={Object.fromEntries(integrations.map((i) => [i.id, i.name]))} />}</SheetContent>
       </Sheet>
     </>
   );
 }
 
-function ConnectForm({ integration: i, connected, replaces, hook, onClose, names }: { integration: Integration; connected?: Connected; replaces?: string; hook: string; onClose: () => void; names: Record<string, string> }) {
+function ConnectForm({ integration: i, connected, replaces, hook, onClose, names, timezone }: { timezone: string; integration: Integration; connected?: Connected; replaces?: string; hook: string; onClose: () => void; names: Record<string, string> }) {
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(i.fields.map((f) => [f.key, f.secret ? '' : connected?.config[f.key] ?? f.options?.[0]?.value ?? ''])));
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const { busy, run } = useAct();
@@ -67,7 +67,7 @@ function ConnectForm({ integration: i, connected, replaces, hook, onClose, names
           {connected && <ConfirmBtn busy={busy} title={`Disconnect ${i.name}?`} text="The saved keys are deleted. Campaigns and journeys that need it wait until something else is connected." confirm="Disconnect" onConfirm={() => run(() => disconnectService(i.slot), { done: 'Disconnected.', then: onClose })}>Disconnect</ConfirmBtn>}
         </div>
       </form>
-      {connected?.checkedAt && <p className="text-xs text-slate-500">Last checked {when(connected.checkedAt)}</p>}
+      {connected?.checkedAt && <p className="text-xs text-slate-500">Last checked {when(connected.checkedAt, timezone)}</p>}
     </div>
   );
 }

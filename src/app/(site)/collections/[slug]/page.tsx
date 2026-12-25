@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArtworkCard } from '@/components/site/artwork-card';
-import { slugify } from '@/lib/website/mappers';
+import { slugify } from '@/lib/slug';
 import { getCollections, getPublicArtworks } from '@/lib/website/public-artwork-service';
 
 export const revalidate = 300;

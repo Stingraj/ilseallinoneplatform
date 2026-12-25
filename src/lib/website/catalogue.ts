@@ -1,5 +1,5 @@
 import type { PublicArtwork } from './types';
-import { slugify } from './mappers.ts';
+import { slugify } from '../slug.ts';
 
 /** The works page keeps its whole state in the address, so every view can be linked to and works without JavaScript. */
 export type CatalogueSearch = {

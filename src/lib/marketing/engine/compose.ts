@@ -1,3 +1,4 @@
+import { slugify } from '../../slug.ts';
 import { must, rpc, service, siteUrl } from '../db.ts';
 import { emptyDesign, walk } from '../design.ts';
 import { contactValues, escapeHtml, mergeTags, safeUrl, type MergeValues } from '../merge.ts';
@@ -40,7 +41,7 @@ export function payloadContent(p: MessagePayload, workspace: Workspace): Content
   return { subject: p.subject ?? '', preheader: p.preheader ?? '', design: p.design ?? null, html: p.html ?? null, body: p.body ?? p.text ?? '', url: p.url ?? '', from_name: pick(p.from_name, workspace.from_name, workspace.name), from_email: pick(p.from_email, workspace.from_email), reply_to: pick(p.reply_to, workspace.reply_to), track_opens: false, track_clicks: false, utm: null };
 }
 
-const slug = (text: string) => text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+const slug = (text: string) => slugify(text).slice(0, 60);
 
 export function withUtm(url: string, source: string, medium: string, campaign: string): string {
   if (!/^https?:\/\//i.test(url) || /[?&]utm_/i.test(url)) return url;

@@ -9,5 +9,5 @@ export default async function ComparePage() {
   const campaigns = data ?? [];
   const { data: stats } = campaigns.length ? await client.rpc('mk_campaign_stats', { p_ids: campaigns.map((c) => c.id) }) : { data: [] };
   const rows = campaigns.flatMap((c) => { const s = ((stats ?? []) as CampaignStats[]).find((x) => x.campaign_id === c.id && x.variant === null); return s ? [{ ...c, stats: { ...s, revenue: Number(s.revenue) } }] : []; });
-  return <div className="space-y-6"><PageHeader title="Compare campaigns" description="Choose a measure and see which campaigns did best." /><Compare rows={rows} currency={w.currency} /></div>;
+  return <div className="space-y-6"><PageHeader title="Compare campaigns" description="Choose a measure and see which campaigns did best." /><Compare rows={rows} currency={w.currency} timezone={w.timezone} /></div>;
 }
