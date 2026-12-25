@@ -1,3 +1,4 @@
+import { slugify } from '../slug.ts';
 import type { PublicArtwork, PublicCollection, PublicExhibition, PublicProfile } from './types';
 
 type Row = Record<string, unknown>;
@@ -7,18 +8,6 @@ const num = (value: unknown): number | null => {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
   return Number.isFinite(parsed) ? parsed : null;
 };
-
-export function slugify(value: string): string {
-  return value
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/ø/g, 'o')
-    .replace(/æ/g, 'ae')
-    .replace(/å/g, 'a')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
 
 function availabilityOf(row: Row): PublicArtwork['availability'] {
   const value = str(row.availability) ?? str(row.status) ?? 'Available';

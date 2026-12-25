@@ -11,7 +11,7 @@ export default async function IntegrationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Integrations" description="The services this workspace sends and sells with. Keys are stored encrypted and are never shown again." />
-      <IntegrationGrid integrations={INTEGRATIONS} connected={connected} mayEdit={role === 'owner' || role === 'admin'} hooks={`${siteUrl()}/api/marketing/hooks`} workspaceId={w.id} />
+      <IntegrationGrid integrations={INTEGRATIONS} connected={connected} mayEdit={role === 'owner' || role === 'admin'} hooks={`${siteUrl()}/api/marketing/hooks`} workspaceId={w.id} timezone={w.timezone} />
     </div>
   );
 }

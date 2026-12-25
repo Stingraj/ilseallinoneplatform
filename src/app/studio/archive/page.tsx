@@ -858,7 +858,7 @@ export default function DashboardOverview() {
                       </span>
                     )}
                     <span>Collector: {sale.buyer_name || 'Anonymous'}</span>
-                    <span>Date: {sale.sale_date ? new Date(sale.sale_date).toLocaleDateString() : '—'}</span>
+                    <span>Date: {sale.sale_date ? new Date(sale.sale_date).toLocaleDateString(undefined, { timeZone: 'UTC' }) : '—'}</span>
                   </div>
                 </div>
                 <div className="flex flex-col items-start gap-1.5 text-left sm:items-end sm:text-right">

@@ -15,12 +15,13 @@ import { AreaField, Btn, CheckField, ColorField, CopyText, IconBtn, Panel, Segme
 import { significance, type Counter } from '@/lib/marketing/reports';
 import type { FieldType, FormContent, FormField, MkForm } from '@/lib/marketing/types';
 import { cn } from '@/lib/utils';
+import { slugify } from '@/lib/slug';
 
 export interface Submission { id: string; data: Record<string, string | string[]>; created_at: string; contact_id: string | null }
 type Draft = Pick<MkForm, 'name' | 'kind' | 'fields' | 'content' | 'settings' | 'variant'>;
 const TYPES: [FieldType, string][] = [['text', 'Short answer'], ['textarea', 'Long answer'], ['email', 'Email'], ['phone', 'Phone'], ['number', 'Number'], ['date', 'Date'], ['select', 'Drop-down'], ['radio', 'One choice'], ['checkboxes', 'Several choices'], ['rating', 'Stars, 1 to 5'], ['nps', 'Score, 0 to 10'], ['hidden', 'Hidden value']];
 const SAVED_TO = ['email', 'phone', 'first_name', 'last_name', 'city', 'country', 'birthday', 'language'];
-const keyOf = (label: string, taken: string[]) => { const base = label.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 40) || 'question'; let key = base; for (let n = 2; taken.includes(key); n++) key = `${base}_${n}`; return key; };
+const keyOf = (label: string, taken: string[]) => { const base = slugify(label).replace(/-/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 40) || 'question'; let key = base; for (let n = 2; taken.includes(key); n++) key = `${base}_${n}`; return key; };
 
 export function FormEditor({ form, site, counter, days, answers }: { form: MkForm; site: string; counter: Counter | null; days: string[]; answers: Submission[] }) {
   const { canEdit, lists, tags } = useResources();

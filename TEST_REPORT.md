@@ -47,6 +47,13 @@ The local database had the shape of the live one, and was set up with the single
 
 New in this check: artwork from adding to deleting, publishing, sale, invoice with tax as a PDF, collector, enquiry and reply, exhibition, viewing room with a passcode, renewed and revoked links, artist profile with photo, catalogue, image tool, and the to-do list.
 
+## Two more found on 25 December
+
+Photographing every screen with sample data showed two smaller faults, both fixed:
+
+- **Dates could change while a page opened.** Six marketing screens and the sales list in the archive wrote dates in the time zone of the reader's computer instead of the workspace's. The time zone is now a required argument, so the type check finds a missing one.
+- **Marketing addresses lost letters such as ø.** "Ilse Sørensen Murdock" became `ilse-s-rensen-murdock`. The website already had a helper that writes `ilse-sorensen-murdock`; marketing now uses the same one (`src/lib/slug.ts`).
+
 ## What was not tested
 
 | Not tested | Why |

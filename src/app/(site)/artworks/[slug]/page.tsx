@@ -6,7 +6,7 @@ import { ArtworkLightbox } from '@/components/site/lightbox';
 import { EnquiryForm } from '@/components/site/enquiry-form';
 import { TrackView } from '@/components/site/track-view';
 import { SITE } from '@/lib/site/config';
-import { slugify } from '@/lib/website/mappers';
+import { slugify } from '@/lib/slug';
 import { getArtworkBySlug, getPublicArtworks, getRelatedArtworks } from '@/lib/website/public-artwork-service';
 
 export const revalidate = 300;

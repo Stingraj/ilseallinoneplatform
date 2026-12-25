@@ -56,7 +56,7 @@ export default async function AudiencePage({ searchParams }: { searchParams: Pro
               <FilterSelect name="segment" label="Segment" options={[{ value: '', label: 'Any segment' }, ...resources.segments.map((s) => ({ value: s.id, label: s.name }))]} />
               <FilterSelect name="tag" label="Tag" options={[{ value: '', label: 'Any tag' }, ...resources.tags.map((t) => ({ value: t, label: t }))]} />
             </div>
-            {contacts.length ? <div className="studio-card overflow-hidden"><AudienceTable contacts={contacts} currency={w.currency} mayEdit={role !== 'viewer'} /><Pager page={page} size={SIZE} total={total} /></div>
+            {contacts.length ? <div className="studio-card overflow-hidden"><AudienceTable contacts={contacts} currency={w.currency} timezone={w.timezone} mayEdit={role !== 'viewer'} /><Pager page={page} size={SIZE} total={total} /></div>
               : <EmptyState icon={Users} title={filtered ? 'Nobody matches' : 'Your audience is empty'} action={!filtered && role !== 'viewer' && <Link href="/studio/marketing/audience/import" className={buttonClass()}><Plus className="h-4 w-4" aria-hidden /> Import contacts</Link>}>{filtered ? 'Try fewer filters.' : 'Import a file, add someone by hand, or put a sign-up form on your website.'}</EmptyState>}
           </div>
           <aside className="space-y-4">{role !== 'viewer' && <AddContact />}<ListsPanel lists={resources.lists} fields={resources.fields} current={f.list ?? ''} /></aside>
