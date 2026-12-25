@@ -7,6 +7,8 @@ import {
   LayoutDashboard,
   Mail,
   Palette,
+  Search,
+  Settings2,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -47,6 +49,7 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     links: [
       { name: 'Presentation', href: '/studio/website' },
       { name: 'Artist profile', href: '/studio/website/profile' },
+      { name: 'Link in bio', href: '/studio/website/links' },
     ],
   },
   {
@@ -59,6 +62,7 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     links: [
       { name: 'Artworks & PDFs', href: '/studio/archive' },
       { name: 'Complete catalogue', href: '/studio/archive/catalog' },
+      { name: 'Certificates', href: '/studio/archive/certificates' },
       { name: 'Add artwork', href: '/studio/archive/new' },
     ],
   },
@@ -96,12 +100,13 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     href: '/studio/collectors',
     icon: Users,
     accent: '#7FD8B0',
-    match: ['/studio/collectors', '/studio/sales', '/studio/enquiries', '/studio/invoices'],
+    match: ['/studio/collectors', '/studio/sales', '/studio/enquiries', '/studio/invoices', '/studio/reports'],
     links: [
       { name: 'Collectors', href: '/studio/collectors' },
       { name: 'Enquiries', href: '/studio/enquiries' },
       { name: 'Sales tracker', href: '/studio/sales' },
-      { name: 'Invoices', href: '/studio/invoices' },
+      { name: 'Invoices & quotes', href: '/studio/invoices' },
+      { name: 'Reports', href: '/studio/reports' },
     ],
   },
   {
@@ -116,18 +121,22 @@ export const STUDIO_SECTIONS: StudioSection[] = [
       { name: 'Viewing rooms', href: '/studio/viewing-rooms' },
     ],
   },
-  { key: 'tools', name: 'PDF & Tools', href: '/studio/tools', icon: FileStack, accent: '#C9B8F5', match: ['/studio/tools'] },
+  { key: 'tools', name: 'PDF & Tools', href: '/studio/tools', icon: FileStack, accent: '#C9B8F5', match: ['/studio/tools'], links: [{ name: 'PDFs & pictures', href: '/studio/tools' }, { name: 'Share files', href: '/studio/tools/shares' }] },
 ];
 
-/** Not in the menu's list: it is reached from the bottom of the menu, by everyone. */
-const ACCOUNT: StudioSection = { key: 'account', name: 'Your account', href: '/studio/account', icon: KeyRound, accent: '#CBD5E1', match: [] };
+/** Not in the menu's list: these are reached from the bottom and the top of the page. */
+const EXTRA: StudioSection[] = [
+  { key: 'account', name: 'Your account', href: '/studio/account', icon: KeyRound, accent: '#CBD5E1', match: [] },
+  { key: 'settings', name: 'Studio settings', href: '/studio/settings', icon: Settings2, accent: '#CBD5E1', match: [] },
+  { key: 'search', name: 'Search', href: '/studio/search', icon: Search, accent: '#CBD5E1', match: [] },
+];
 
 /** People who only use the marketing platform see nothing else of the studio. */
 export const sectionsFor = (owner: boolean) => (owner ? STUDIO_SECTIONS : STUDIO_SECTIONS.filter((s) => s.key === 'marketing').map((s) => ({ ...s, links: s.links?.filter((l) => !l.ownerOnly) })));
 
 export function findSection(pathname: string): StudioSection {
-  if (pathname === ACCOUNT.href) return ACCOUNT;
   return (
+    EXTRA.find((section) => section.href === pathname) ??
     STUDIO_SECTIONS.find((section) => section.match.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) ??
     STUDIO_SECTIONS[0]
   );

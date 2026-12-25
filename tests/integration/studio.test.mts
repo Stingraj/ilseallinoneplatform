@@ -1,9 +1,13 @@
-// The phone app against the running website, the local database and the local catcher for emails and notifications.
+// The phone app, and the studio's certificates, shares and payment reminders, against the running website, the local database and the local catcher for emails and notifications.
 import assert from 'node:assert/strict';
 import { createECDH, randomBytes, randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
 import { createServerClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { createVerifyCode } from '../../src/lib/certificates/codes.ts';
+import { keepBooks, remindBuyer, type OpenInvoice } from '../../src/lib/invoices/remind.ts';
+import { studioSettings } from '../../src/lib/studio/settings.ts';
+import { createRoomToken } from '../../src/lib/viewing-rooms/tokens.ts';
 import { callPainters, remindOwners, tellAboutEnquiry } from '../../src/lib/app/notify.ts';
 import type { Answer, Change, Snapshot } from '../../src/lib/app/types.ts';
 import { add, APP, connect, customer, db, get, mailTo, ok, RUN } from './stack.mts';
@@ -307,4 +311,107 @@ test('the calendar file opens on any phone and takes nothing but days and a time
   assert.match(file.headers.get('content-type')!, /^text\/calendar/);
   assert.match(await file.text(), /RRULE:FREQ=WEEKLY;BYDAY=MO,TH\r\n/);
   for (const bad of ['', '?days=8&first=20261228T100000', '?days=1&first=20261228T100000%0D%0AATTENDEE:x', '?days=1']) assert.equal((await fetch(`${APP}/api/app/calendar${bad}`)).status, 400, bad);
+});
+
+test('late invoices, quotes that ran out, and each reminder once, in the office hours of the studio', async () => {
+  const before = await studioSettings(db);
+  // Invoices that were here already are taken as fully reminded, so that only the ones below count.
+  const others = await ok<{ id: string }[]>(db.from('invoices').select('id').in('status', ['unpaid', 'overdue']));
+  for (const { id } of others) await db.from('invoice_reminders').insert({ invoice_id: id, stage: 10, state: 'failed' }); // refused when it is there
+  const buyer = `buyer-${RUN}@example.net`;
+  const make = (number: string, more: object) => add<OpenInvoice & { status: string }>('invoices', { invoice_number: `${number}-${RUN}`, issue_date: '2090-05-01', amount: 900.5, currency: 'EUR', status: 'unpaid', due_date: '2090-06-01', buyer: { name: 'Ada', email: buyer }, seller: { full_name: 'Ilse' }, ...more });
+  const late = await make('INV', { notes: 'Bank {{first_name}} 123' });
+  const nobody = await make('INV-X', { buyer: { name: 'No address' } });
+  const quote = await make('Q', { kind: 'quote', status: 'open', valid_until: '2090-06-01', due_date: null });
+  const status = async (id: string) => (await ok<{ status: string }>(db.from('invoices').select('status').eq('id', id).single())).status;
+  const mails = async () => (await mailTo(buyer)).length;
+  const settings = (values: object) => ok(db.from('studio_settings').update(values).eq('id', true).select());
+  try {
+    await withMail(async () => {
+      await settings({ timezone: 'Europe/Copenhagen', payment_reminders_enabled: false, payment_reminder_days: [3, 10] });
+      await keepBooks(new Date('2090-06-01T21:59:00Z')); // still the first of June in Copenhagen
+      assert.deepEqual([await status(late.id), await status(quote.id)], ['unpaid', 'open']);
+      await keepBooks(new Date('2090-06-01T22:01:00Z'));
+      assert.deepEqual([await status(late.id), await status(quote.id)], ['overdue', 'expired']);
+      await keepBooks(new Date('2090-06-04T10:00:00Z'));
+      assert.equal(await mails(), 0, 'nothing goes out by itself before the owner switches it on');
+
+      await settings({ payment_reminders_enabled: true });
+      await keepBooks(new Date('2090-06-04T06:30:00Z'));
+      assert.equal(await mails(), 0, 'not at half past eight in the morning');
+      await Promise.all([1, 2, 3].map(() => keepBooks(new Date('2090-06-04T10:00:00Z'))));
+      await keepBooks(new Date('2090-06-05T10:00:00Z'));
+      assert.equal(await mails(), 1, 'once, also when several runs meet');
+      const [mail] = await mailTo(buyer);
+      assert.match(mail, /900\.50/);
+      assert.match(mail, /first_name/, 'the words of the invoice are sent as they are');
+
+      await ok(db.from('invoice_reminders').update({ created_at: '2090-06-10T10:00:00Z' }).eq('invoice_id', late.id).select());
+      await keepBooks(new Date('2090-06-11T10:00:00Z'));
+      assert.equal(await mails(), 1, 'not the day after another one');
+      await keepBooks(new Date('2090-06-13T10:00:00Z'));
+      assert.equal(await mails(), 2);
+      assert.deepEqual(await ok(db.from('invoice_reminders').select('id').eq('invoice_id', nobody.id)), [], 'nothing is noted for a buyer without an address');
+
+      const now = await studioSettings(db);
+      assert.equal(await remindBuyer(db, late, null, now), null);
+      assert.match((await remindBuyer(db, late, null, now)) ?? '', /last hour/);
+      assert.equal(await mails(), 3);
+    });
+    assert.match((await remindBuyer(db, late, null, before)) ?? '', /No email service/);
+  } finally {
+    await settings({ timezone: before.timezone, payment_reminders_enabled: before.reminders, payment_reminder_days: before.reminderDays });
+    await ok(db.from('invoices').delete().in('id', [late.id, nobody.id, quote.id]).select());
+  }
+});
+
+test('a certificate can be checked by everybody who has its code, without learning who owns the work', async () => {
+  const work = await add('artworks', { title: `Certified ${RUN}`, status: 'Private' });
+  const code = createVerifyCode();
+  const certificate = await add('artwork_certificates', { artwork_id: work.id, certificate_number: `COA-${RUN}`, verify_code: code, issued_to: 'Secret Buyer', issued_on: '2026-05-01', details: { artist: 'Ilse', title: `Certified ${RUN}`, inventoryNumber: 'INTERNAL-7' } });
+  const page = async (path: string) => { const r = await fetch(`${APP}/verify/${path}`); return { text: await r.text(), robots: r.headers.get('x-robots-tag') }; };
+  const genuine = await page(code);
+  assert.match(genuine.text, /This certificate is genuine/);
+  assert.match(genuine.text, new RegExp(`Certified ${RUN}`));
+  assert.doesNotMatch(genuine.text, /Secret Buyer|INTERNAL-7/);
+  assert.match(genuine.robots ?? '', /noindex/);
+  assert.match((await page(createVerifyCode())).text, /No certificate has this code/);
+  await ok(db.from('artwork_certificates').update({ revoked_at: new Date().toISOString(), revoke_reason: 'A private reason' }).eq('id', certificate.id).select());
+  const withdrawn = await page(code);
+  assert.match(withdrawn.text, /This certificate was withdrawn/);
+  assert.doesNotMatch(withdrawn.text, /genuine|A private reason/);
+  assert.equal((await fetch(`${APP}/api/studio/certificates/${certificate.id}/pdf`)).status, 401);
+});
+
+test('shared files open with their link only, for as long as it is valid', async () => {
+  const { token, tokenHash } = createRoomToken();
+  const share = await add('file_shares', { title: `Kit ${RUN}`, token_hash: tokenHash, passcode: 'birch-22' });
+  const path = `shares/${share.id}/0-a.txt`;
+  const stored = await db.storage.from('documents').upload(path, Buffer.from('for the press'), { contentType: 'text/plain' });
+  assert.equal(stored.error, null);
+  const item = await add('file_share_items', { share_id: share.id, storage_path: path, file_name: 'a.txt', size_bytes: 13 });
+  const elsewhere = createRoomToken();
+  await add('file_shares', { title: 'Other', token_hash: elsewhere.tokenHash });
+  const change = (values: object) => ok(db.from('file_shares').update(values).eq('id', share.id).select());
+  const page = async () => (await fetch(`${APP}/share/${token}`)).text();
+  const file = (link = token) => fetch(`${APP}/share/${link}/${item.id}`, { redirect: 'manual' });
+
+  const locked = await page();
+  assert.match(locked, /enter the passcode/);
+  assert.doesNotMatch(locked, /a\.txt/);
+  assert.equal((await file()).status, 303, 'no file without the passcode');
+  await change({ passcode: null });
+  assert.match(await page(), /a\.txt/);
+  const answer = await file();
+  assert.equal(answer.status, 302);
+  assert.equal(await (await fetch(answer.headers.get('location')!)).text(), 'for the press');
+  assert.equal((await file(elsewhere.token)).status, 303, 'another link does not open this file');
+  assert.equal((await ok<unknown[]>(db.from('file_share_downloads').select('id').eq('share_id', share.id))).length, 1);
+  assert.notEqual((await fetch(`${GATE}/storage/v1/object/public/documents/${path}`)).status, 200, 'the folder itself is private');
+  await change({ expires_at: new Date(Date.now() - 1000).toISOString() });
+  assert.match(await page(), /has expired/);
+  assert.equal((await file()).status, 303);
+  await change({ expires_at: null, revoked_at: new Date().toISOString() });
+  assert.match(await page(), /was withdrawn/);
+  assert.equal((await file()).status, 303);
 });

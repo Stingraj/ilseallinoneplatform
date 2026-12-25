@@ -33,3 +33,6 @@ export function loaded<T>(data: T | null | undefined, error: { code?: string; me
 
 export const MIGRATION_HINT =
   'Apply supabase/migrations/20261025000100_studio_additive_schema.sql (staging first) to enable this section.';
+
+/** Certificates, quotes, reminders, shares, links, settings. */
+export const EXTRAS_HINT = 'This needs a database update: run supabase/migrations/20261226000000_studio_extras.sql in Supabase.';

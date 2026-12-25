@@ -100,6 +100,8 @@ export async function POST(request: NextRequest) {
     const artworkIds = Array.isArray(body.artworkIds) ? body.artworkIds : [];
     const sortOrder = typeof body.sortOrder === 'string' ? body.sortOrder : 'custom';
     const layout = body.layout === 'table' ? 'table' : 'artwork-pages';
+    // The catalogue of a show has a first page of its own.
+    const cover = typeof body.cover?.title === 'string' && layout === 'artwork-pages' ? { title: body.cover.title.slice(0, 300), subtitle: String(body.cover.subtitle ?? '').slice(0, 700) } : undefined;
 
     if (artworkIds.length === 0) {
       return NextResponse.json({ error: 'artworkIds array is required' }, { status: 400 });
@@ -153,6 +155,7 @@ export async function POST(request: NextRequest) {
       sales: (sales ?? []) as Sale[],
       profile,
       showPrice: settings?.show_price_on_pdf ?? true,
+      cover,
     }) as unknown as Parameters<typeof renderToBuffer>[0];
 
     const pdfBuffer = await renderToBuffer(pdfDocument);

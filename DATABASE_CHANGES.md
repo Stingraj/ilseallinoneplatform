@@ -85,6 +85,22 @@ Without this file the app still opens and works. Notifications stay off, replies
 
 Rollback: `supabase/rollback/20261224000000_phone_app.down.sql`, first of all. Phones have to be registered again afterwards.
 
+## 20261226000000: certificates, quotes, sharing, links, settings
+
+**Not applied.** Needs all files above except `20261223000300`. It can run more than once. New tables: `studio_settings`, `artwork_certificates`, `invoice_reminders`, `file_shares`, `file_share_items`, `file_share_downloads`, `website_links`. Only the owner can read them. What the public pages need goes through the server, and through the view `website_links_public`.
+
+What changes in existing tables:
+
+- `invoices`: a kind (invoice or quote), the last day of a quote, the day of payment, and which invoice a quote became. Every existing row becomes an invoice.
+- `exhibition_artworks.position` and `website_exhibition_artworks.position`: the order of the works.
+- `exhibitions.invitation_campaign_id`: the invitation written for it.
+- `save_exhibition()`: saves a show, its works and their order in one step, and refuses when somebody saved it in the meantime.
+- The storage bucket `documents` is created if it is missing, and stays private. Shared files go to `shares/<id>/`.
+
+Without this file the studio still works. The new screens name the missing file.
+
+Rollback: `supabase/rollback/20261226000000_studio_extras.down.sql`, first of all. Quotes, certificates, shares and links are deleted. The shared files themselves stay in the bucket and have to be removed by hand.
+
 ## Known items to check against the live database
 
 - Live policy names may differ from the migration history; `drop policy if exists` covers renamed ones, but run `get_advisors` / list policies on staging before production.

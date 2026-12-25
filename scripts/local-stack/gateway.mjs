@@ -1,6 +1,7 @@
 // Local test stack only. One origin that looks like a Supabase project: /auth/v1 → GoTrue, /rest/v1 → PostgREST,
 // /storage/v1 → a folder on disk. Also catches email (SMTP on 2525) and plays the outside world (POST /sink/…), so a
 // test run never contacts a real person or service. GET /__mail and /__sink return what arrived.
+import { createHmac } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
 import fs from 'node:fs';
@@ -31,14 +32,33 @@ http.createServer(async (req, res) => {
     return res.end(typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body));
   }
   if (url.pathname.startsWith('/storage/v1/object/')) {
-    const key = decodeURIComponent(url.pathname.replace('/storage/v1/object/', '').replace(/^public\//, ''));
+    const list = /^\/storage\/v1\/object\/list\/([\w-]+)$/.exec(url.pathname);
+    if (list && req.method === 'POST') {
+      const folder = path.join(FILES, list[1], path.normalize(`/${JSON.parse((await read(req)).toString()).prefix ?? ''}`));
+      return json(res, 200, fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => !name.endsWith('.type')).map((name) => ({ name, id: name, metadata: { size: fs.statSync(path.join(folder, name)).size } })) : []);
+    }
+    const key = decodeURIComponent(url.pathname.replace('/storage/v1/object/', '').replace(/^(public|sign|authenticated)\//, ''));
+    if (url.pathname.startsWith('/storage/v1/object/sign/')) {
+      const seal = (until) => createHmac('sha256', 'local').update(`${key} ${until}`).digest('hex');
+      if (req.method === 'POST') {
+        if (!fs.existsSync(path.join(FILES, path.normalize(`/${key}`)))) return json(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+        const until = Date.now() + JSON.parse((await read(req)).toString()).expiresIn * 1000;
+        return json(res, 200, { signedURL: `/object/sign/${encodeURI(key)}?token=${until}.${seal(until)}` });
+      }
+      const [until, token] = (url.searchParams.get('token') ?? '').split('.');
+      if (token !== seal(until) || Number(until) < Date.now()) return json(res, 400, { message: 'InvalidJWT' });
+    }
     const file = path.join(FILES, path.normalize(`/${key}`));
-    if (/^\/storage\/v1\/object\/public\/painting-diary\//.test(url.pathname)) return json(res, 400, { message: 'Bucket not found' }); // a private bucket
-    if (req.method === 'GET') { if (!fs.existsSync(file)) return json(res, 404, {}); res.writeHead(200, { ...cors, 'content-type': fs.existsSync(`${file}.type`) ? fs.readFileSync(`${file}.type`) : 'application/octet-stream' }); return fs.createReadStream(file).pipe(res); }
+    if (/^\/storage\/v1\/object\/public\/(painting-diary|documents)\//.test(url.pathname)) return json(res, 400, { message: 'Bucket not found' }); // a private bucket
+    if (req.method === 'GET' || req.method === 'HEAD') { if (!fs.existsSync(file)) return json(res, 404, {}); res.writeHead(200, { ...cors, 'content-type': fs.existsSync(`${file}.type`) ? fs.readFileSync(`${file}.type`) : 'application/octet-stream', ...(url.searchParams.has('download') ? { 'content-disposition': `attachment; filename="${encodeURIComponent(url.searchParams.get('download'))}"` } : {}) }); return fs.createReadStream(file).pipe(res); }
     if (req.method === 'DELETE') { for (const name of JSON.parse((await read(req)).toString() || '{}').prefixes ?? []) fs.rmSync(path.join(file, path.normalize(`/${name}`)), { force: true }); res.writeHead(200, cors); return res.end('[]'); }
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const body = await read(req);
-    fs.writeFileSync(file, body); fs.writeFileSync(`${file}.type`, req.headers['content-type'] ?? '');
+    let [body, type] = [await read(req), req.headers['content-type'] ?? ''];
+    if (type.startsWith('multipart/')) { // how a browser sends a file
+      const sent = [...(await new Response(body, { headers: { 'content-type': type } }).formData()).values()].find((value) => typeof value !== 'string');
+      [body, type] = [Buffer.from(await sent.arrayBuffer()), sent.type];
+    }
+    fs.writeFileSync(file, body); fs.writeFileSync(`${file}.type`, type);
     res.writeHead(200, { ...cors, 'content-type': 'application/json' }); return res.end(JSON.stringify({ Key: key, Id: key }));
   }
   const target = url.pathname.startsWith('/auth/v1') ? [9999, '/auth/v1'] : url.pathname.startsWith('/rest/v1') ? [3999, '/rest/v1'] : null;

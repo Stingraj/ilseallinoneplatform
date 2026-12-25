@@ -1,10 +1,14 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
-import { invoiceTotals, type InvoiceLine } from './totals';
+import { invoiceTotals, money, type InvoiceLine } from './totals';
 
 export interface InvoiceDocumentData {
+  kind: 'invoice' | 'quote' | 'receipt';
   invoice_number: string;
+  /** The days are already written out, for example 24 December 2026. */
   issue_date: string;
   due_date: string | null;
+  valid_until: string | null;
+  paid_at: string | null;
   currency: string;
   tax_rate: number;
   tax_label: string | null;
@@ -34,20 +38,15 @@ const styles = StyleSheet.create({
   footer: { position: 'absolute', bottom: 40, left: 48, right: 48, fontSize: 8, color: '#8A857F' },
 });
 
-const money = (value: number, currency: string) => {
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value);
-  } catch {
-    return `${currency} ${value.toFixed(2)}`;
-  }
-};
+const TITLES = { invoice: 'Invoice', quote: 'Quote', receipt: 'Receipt' };
 
 export function InvoiceDocument({ invoice }: { invoice: InvoiceDocumentData }) {
   const { subtotal, tax, total } = invoiceTotals(invoice.items, invoice.tax_rate);
   const seller = invoice.seller ?? {};
   const buyer = invoice.buyer ?? {};
+  const { kind } = invoice;
   return (
-    <Document title={`Invoice ${invoice.invoice_number}`} author={seller.full_name ?? undefined}>
+    <Document title={`${TITLES[kind]} ${invoice.invoice_number}`} author={seller.full_name ?? undefined}>
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
           <View>
@@ -57,17 +56,19 @@ export function InvoiceDocument({ invoice }: { invoice: InvoiceDocumentData }) {
             {seller.phone ? <Text style={styles.muted}>{seller.phone}</Text> : null}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.title}>Invoice</Text>
-            <Text>{invoice.invoice_number}</Text>
-            <Text style={styles.muted}>Issued {invoice.issue_date}</Text>
-            {invoice.due_date ? <Text style={styles.muted}>Due {invoice.due_date}</Text> : null}
-            {invoice.status === 'paid' ? <Text style={{ marginTop: 6 }}>PAID</Text> : null}
+            <Text style={styles.title}>{TITLES[kind]}</Text>
+            <Text>{kind === 'receipt' ? `For invoice ${invoice.invoice_number}` : invoice.invoice_number}</Text>
+            <Text style={styles.muted}>{kind === 'receipt' ? 'Invoice of' : 'Issued'} {invoice.issue_date}</Text>
+            {kind === 'invoice' && invoice.due_date ? <Text style={styles.muted}>Due {invoice.due_date}</Text> : null}
+            {kind === 'quote' && invoice.valid_until ? <Text style={styles.muted}>Valid until {invoice.valid_until}</Text> : null}
+            {kind === 'receipt' && invoice.paid_at ? <Text style={styles.muted}>Paid {invoice.paid_at}</Text> : null}
+            {kind === 'invoice' && invoice.status === 'paid' ? <Text style={{ marginTop: 6 }}>PAID</Text> : null}
           </View>
         </View>
 
         <View style={styles.parties}>
           <View>
-            <Text style={styles.label}>Billed to</Text>
+            <Text style={styles.label}>{{ invoice: 'Billed to', quote: 'Prepared for', receipt: 'Received from' }[kind]}</Text>
             <Text>{buyer.name ?? '—'}</Text>
             {buyer.company ? <Text>{buyer.company}</Text> : null}
             {buyer.address ? <Text style={styles.muted}>{buyer.address}</Text> : null}
@@ -93,10 +94,10 @@ export function InvoiceDocument({ invoice }: { invoice: InvoiceDocumentData }) {
           {invoice.tax_rate > 0 ? (
             <View style={styles.totalRow}><Text>{invoice.tax_label ?? 'Tax'} ({invoice.tax_rate}%)</Text><Text>{money(tax, invoice.currency)}</Text></View>
           ) : null}
-          <View style={styles.grand}><Text>Total</Text><Text>{money(total, invoice.currency)}</Text></View>
+          <View style={styles.grand}><Text>{kind === 'receipt' ? 'Amount paid' : 'Total'}</Text><Text>{money(total, invoice.currency)}</Text></View>
         </View>
 
-        {invoice.notes ? (
+        {kind === 'receipt' ? <Text style={{ marginTop: 40 }}>Payment received with thanks.</Text> : invoice.notes ? (
           <View style={{ marginTop: 40 }}>
             <Text style={styles.label}>Notes</Text>
             <Text>{invoice.notes}</Text>

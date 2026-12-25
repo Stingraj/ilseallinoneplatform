@@ -28,7 +28,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useDropzone } from 'react-dropzone';
-import { ArrowLeft, Save, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Award, Save, Trash2, Upload, X } from 'lucide-react';
 import { ARTWORK_STATUS_OPTIONS, formatExhibitionHistory, normalizeArtworkStatus } from '@/lib/catalog';
 import { compressArtworkImage } from '@/lib/compress-image';
 import { toast } from 'sonner';
@@ -250,15 +250,15 @@ export default function ArtworkDetailPage() {
           <h1 className="text-3xl font-semibold text-slate-900 tracking-tight">Edit Artwork</h1>
           <p className="text-sm text-slate-500 mt-1">Update profile or manage storage for &quot;{artwork.title}&quot;.</p>
         </div>
-        <Button
-          variant="destructive"
-          type="button"
-          onClick={() => setDeleteDialogOpen(true)}
-          className="md:self-end flex-shrink-0"
-        >
-          <Trash2 className="w-4 h-4 mr-2" />
-          Delete Artwork
-        </Button>
+        <div className="flex flex-shrink-0 flex-wrap gap-2 md:self-end">
+          <Button asChild variant="outline">
+            <Link href={`/studio/archive/certificates?artwork=${artwork.id}`}><Award className="w-4 h-4 mr-2" aria-hidden />Certificate</Link>
+          </Button>
+          <Button variant="destructive" type="button" onClick={() => setDeleteDialogOpen(true)}>
+            <Trash2 className="w-4 h-4 mr-2" />
+            Delete Artwork
+          </Button>
+        </div>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">

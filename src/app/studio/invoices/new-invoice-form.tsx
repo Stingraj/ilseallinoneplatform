@@ -1,23 +1,22 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
-import { toast } from 'sonner';
+import { useState } from 'react';
+import { useAct } from '@/components/studio/use-act';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { submitted } from '@/lib/studio/submit';
-import { createInvoiceFromSaleAction } from './actions';
+import { createFromSaleAction } from './actions';
 
 export interface SaleOption { id: string; label: string; contactId: string | null }
 export interface ContactOption { id: string; name: string }
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 
-export function NewInvoiceForm({ sales, contacts }: { sales: SaleOption[]; contacts: ContactOption[] }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
+export function NewInvoiceForm({ sales, contacts, quotes }: { sales: SaleOption[]; contacts: ContactOption[]; quotes: boolean }) {
+  const { act, busy } = useAct();
+  const [kind, setKind] = useState<'invoice' | 'quote'>('invoice');
   const [saleId, setSaleId] = useState(sales[0]?.id ?? '');
   const sale = sales.find((s) => s.id === saleId);
 
@@ -28,17 +27,19 @@ export function NewInvoiceForm({ sales, contacts }: { sales: SaleOption[]; conta
   return (
     <form
       method="post"
-      onSubmit={submitted((formData, form) =>
-        startTransition(async () => {
-          const result = await createInvoiceFromSaleAction(formData);
-          if (!result.success) return void toast.error(result.error ?? 'Could not create the invoice');
-          toast.success('Invoice created');
-          form.reset();
-          router.refresh();
-        })
-      )}
+      onSubmit={submitted((data, form) => act(() => createFromSaleAction(data), kind === 'quote' ? 'Quote made' : 'Invoice made', () => { form.reset(); setKind('invoice'); setSaleId(sales[0].id); }))}
       className="grid gap-4 sm:grid-cols-2"
     >
+      {quotes && (
+        <fieldset className="flex w-fit rounded-full bg-slate-100 p-1 text-sm font-medium sm:col-span-2">
+          <legend className="sr-only">What to make</legend>
+          {(['invoice', 'quote'] as const).map((k) => (
+            <label key={k} className={`cursor-pointer rounded-full px-4 py-1.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-900 ${kind === k ? 'bg-white shadow-sm' : 'text-slate-500'}`}>
+              <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />{k === 'quote' ? 'Quote' : 'Invoice'}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="space-y-1.5 sm:col-span-2">
         <Label htmlFor="inv-sale">Sale</Label>
         <select id="inv-sale" name="sale_id" value={saleId} onChange={(e) => setSaleId(e.target.value)} className={selectClass}>
@@ -61,8 +62,8 @@ export function NewInvoiceForm({ sales, contacts }: { sales: SaleOption[]; conta
         <Input id="inv-tax-rate" name="tax_rate" type="number" min={0} max={100} step="0.01" defaultValue={0} />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="inv-due">Due date</Label>
-        <Input id="inv-due" name="due_date" type="date" />
+        <Label htmlFor="inv-until">{kind === 'quote' ? 'Valid until' : 'Due date'}</Label>
+        <Input id="inv-until" name="until" type="date" />
       </div>
       <div className="space-y-1.5 sm:col-span-2">
         <Label htmlFor="inv-notes">Notes (payment details, terms)</Label>
@@ -70,7 +71,7 @@ export function NewInvoiceForm({ sales, contacts }: { sales: SaleOption[]; conta
       </div>
       <p className="text-xs text-slate-500 sm:col-span-2">Tax is never added automatically. Check the rules for your country and the buyer&apos;s before entering a rate.</p>
       <div className="sm:col-span-2">
-        <Button type="submit" disabled={pending} className="bg-slate-900 text-white">{pending ? 'Creating…' : 'Create invoice'}</Button>
+        <Button type="submit" disabled={busy} className="bg-slate-900 text-white">{busy ? 'Working…' : kind === 'quote' ? 'Create quote' : 'Create invoice'}</Button>
       </div>
     </form>
   );
