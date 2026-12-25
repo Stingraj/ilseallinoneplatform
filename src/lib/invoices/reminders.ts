@@ -10,13 +10,14 @@ export function reminderDays(days: unknown[]): number[] {
 }
 
 /**
- * The reminder to send today, or null. Stage n is due days[n - 1] days after the due date. When some days were missed only
- * the latest stage goes out, never several emails at once, and never a stage that is not newer than one already sent.
+ * The reminder to send today, or null. A stage is the number of days after the due date. When some were missed only the
+ * latest goes out, never several emails at once, and never one that is not later than one already sent, also when the
+ * owner chose other days in the meantime.
  */
 export function dueStage(dueDate: string | null, today: string, days: number[], sent: number[]): number | null {
   if (!dueDate) return null;
   const late = daysBetween(dueDate, today);
-  const stage = reminderDays(days).filter((d) => late >= d).length;
+  const stage = Math.max(0, ...reminderDays(days).filter((d) => late >= d));
   return stage > Math.max(0, ...sent) ? stage : null;
 }
 

@@ -6,8 +6,8 @@
 
 | Test | Result | Run it again |
 |---|---|---|
-| Unit tests | 137 passed | `npm test` |
-| Integration tests | 32 passed | `npm run test:integration` (needs the local stack) |
+| Unit tests | 138 passed | `npm test` |
+| Integration tests | 33 passed | `npm run test:integration` (needs the local stack) |
 | Database: apply, check rules, roll back, apply again | Passed | `scripts/test-migrations.sh` |
 | Types | No errors | `npm run typecheck` |
 | Lint | 0 errors, 86 warnings, most of them older | `npm run lint` |
@@ -67,6 +67,8 @@ Certificates, quotes and receipts, payment reminders, file sharing, link in bio,
 - **Before the database update:** every one of these screens opens and names the missing file, and invoices and exhibitions still work as before.
 
 Found on the way and fixed: **new exhibitions never got a web address**, so "View on the website" did not appear for them.
+
+A review of the new code by a second reader found nine faults, all fixed. The serious one was older than these features: **the public views of the database could be written to**. Supabase lets visitors write to new views, and a view on a single table hands the change on to the table, past its access rules. A visitor could have changed or deleted works. Migration `20261226000000` closes this for every public view, also for `public_artworks` of the old site, and the database checks now fail when any view can be written to. The others: the sales report counted enquiries and left out discounts; other reminder days could skip a reminder or repeat one; a quote could stay accepted without an invoice; two windows could undo an acceptance; an email that was on its way was reported as failed; an invoice paid a moment ago could still be reminded of; the last day of a shared link was a day off west of Greenwich; more than 30 pictures were left out without a word.
 
 ## What was not tested
 

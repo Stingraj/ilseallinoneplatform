@@ -1,6 +1,8 @@
 import 'server-only';
 
 import { cookies } from 'next/headers';
+import { dayIn } from '@/lib/studio/dates';
+import { studioSettings } from '@/lib/studio/settings';
 import { getServiceRoleClient } from '@/lib/supabase-server';
 import { viewingRoomSecret } from '@/lib/viewing-rooms/server';
 import { hashRoomToken, isWellFormedToken, passcodeProof, roomState } from '@/lib/viewing-rooms/tokens';
@@ -9,7 +11,7 @@ export interface ShareItem { id: string; name: string; size: number | null; artw
 export type Share =
   | { kind: 'not_found' | 'expired' | 'revoked' | 'unavailable' }
   | { kind: 'passcode'; id: string; title: string }
-  | { kind: 'open'; id: string; title: string; message: string | null; expiresAt: string | null; items: ShareItem[] };
+  | { kind: 'open'; id: string; title: string; message: string | null; /** In the time zone of the studio, which is where the day ends. */ lastDay: string | null; items: ShareItem[] };
 
 export const shareCookie = (id: string) => `fs_${id.slice(0, 8)}`;
 /** Bound to the passcode too: when it changes, everybody has to enter the new one. */
@@ -30,5 +32,5 @@ export async function openShare(token: string): Promise<Share> {
     if (!secret || (await cookies()).get(shareCookie(share.id))?.value !== shareProof(share.id, share.passcode, secret)) return { kind: 'passcode', id: share.id, title: share.title };
   }
   const { data: items } = await client.from('file_share_items').select('id, file_name, size_bytes, artwork_id').eq('share_id', share.id).order('sort_order');
-  return { kind: 'open', id: share.id, title: share.title, message: share.message, expiresAt: share.expires_at, items: (items ?? []).map((i) => ({ id: i.id, name: i.file_name, size: i.size_bytes, artwork: Boolean(i.artwork_id) })) };
+  return { kind: 'open', id: share.id, title: share.title, message: share.message, lastDay: share.expires_at && dayIn((await studioSettings(client)).timezone, share.expires_at), items: (items ?? []).map((i) => ({ id: i.id, name: i.file_name, size: i.size_bytes, artwork: Boolean(i.artwork_id) })) };
 }

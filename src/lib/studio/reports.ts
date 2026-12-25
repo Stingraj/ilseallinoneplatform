@@ -1,3 +1,4 @@
+import { isSale } from '../catalog.ts';
 import { addDays, dayIn, endOfDay, isDay, longDay } from './dates.ts';
 import type { OwnerClient } from './data';
 import type { StudioSettings } from './settings.ts';
@@ -20,6 +21,12 @@ export function sums(rows: { amount: number | string | null; currency: string | 
   for (const { amount, currency } of rows) if (Number.isFinite(Number(amount)) && amount !== null) cents.set(currency ?? 'USD', (cents.get(currency ?? 'USD') ?? 0) + Math.round(Number(amount) * 100));
   return [...cents].map(([currency, total]) => ({ currency, total: total / 100 })).sort((a, b) => b.total - a.total);
 }
+export interface SaleRow { sale_date: string; sale_price: number | null; discount: number | null; commission_percentage: number | null; status: string | null; buyer_name: string | null; artworks: { title: string; currency: string | null } | null }
+/** What was really sold, at the price that was agreed: no enquiries and reservations, and the discount taken off. */
+export const soldRows = (rows: SaleRow[]) => rows.filter(isSale).map((s) => {
+  const price = s.sale_price === null ? null : Math.round(Number(s.sale_price) * (100 - Number(s.discount ?? 0))) / 100;
+  return { ...s, currency: s.artworks?.currency ?? 'USD', price, kept: price === null ? null : Math.round(price * (100 - Number(s.commission_percentage ?? 0))) / 100 };
+});
 const written = (total: { currency: string; total: number }) => `${total.currency} ${total.total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export interface Report { header: string[]; rows: (string | number | null)[][]; facts: { label: string; value: string }[]; /** Which columns are amounts. */ numbers: number[]; complete: boolean }
@@ -45,10 +52,14 @@ export async function loadReport(client: OwnerClient, name: ReportName, { from, 
   const day = (value: string | null) => (value ? value.length === 10 ? value : dayIn(timezone, value) : null);
 
   if (name === 'sales') {
-    type Sale = { sale_date: string; sale_price: number | null; status: string | null; buyer_name: string | null; artworks: { title: string; currency: string | null } | null };
-    const { rows, complete } = await every<Sale>(() => client.from('sales').select('sale_date, sale_price, status, buyer_name, artworks(title, currency)').gte('sale_date', from).lte('sale_date', to).order('sale_date', { ascending: false }).order('id'));
-    const totals = sums(rows.map((s) => ({ amount: s.sale_price, currency: s.artworks?.currency ?? null })));
-    return { header: ['Date', 'Artwork', 'Buyer', 'Status', 'Currency', 'Price'], numbers: [5], complete, rows: rows.map((s) => [day(s.sale_date), s.artworks?.title ?? null, s.buyer_name, s.status, s.artworks?.currency ?? 'USD', s.sale_price]), facts: [{ label: 'Sales', value: String(rows.length) }, ...totals.map((t) => ({ label: 'Total', value: written(t) }))] };
+    const { rows: all, complete } = await every<SaleRow>(() => client.from('sales').select('sale_date, sale_price, discount, commission_percentage, status, buyer_name, artworks(title, currency)').gte('sale_date', from).lte('sale_date', to).order('sale_date', { ascending: false }).order('id'));
+    const rows = soldRows(all);
+    const totals = (label: string, amount: 'price' | 'kept') => sums(rows.map((s) => ({ amount: s[amount], currency: s.currency }))).map((t) => ({ label, value: written(t) }));
+    return {
+      header: ['Date', 'Artwork', 'Buyer', 'Status', 'Currency', 'Price', 'After commission'], numbers: [5, 6], complete,
+      rows: rows.map((s) => [day(s.sale_date), s.artworks?.title ?? null, s.buyer_name, s.status, s.currency, s.price, s.kept]),
+      facts: [{ label: 'Sales', value: String(rows.length) }, ...totals('Total', 'price'), ...(rows.some((s) => s.kept !== s.price) ? totals('After commission', 'kept') : [])],
+    };
   }
   if (name === 'invoices') {
     type Invoice = { invoice_number: string; issue_date: string; due_date: string | null; status: string; amount: number; currency: string | null; buyer: { name?: string } | null; kind?: string; paid_at?: string | null };

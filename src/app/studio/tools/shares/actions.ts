@@ -21,8 +21,9 @@ export async function createShareAction(formData: FormData): Promise<Result> {
   const text = (name: string) => String(formData.get(name) ?? '').trim();
   const passcode = text('passcode');
   const until = text('until');
-  const artworkIds = formData.getAll('artwork_ids').map(String).slice(0, MAX_FILES);
+  const artworkIds = formData.getAll('artwork_ids').map(String);
   if (!text('title')) return { success: false, error: 'Give it a title.' };
+  if (artworkIds.length > MAX_FILES) return { success: false, error: `Choose up to ${MAX_FILES} pictures for one link.` };
   if (!artworkIds.length && !Number(text('files'))) return { success: false, error: 'Add at least one file or picture.' };
   if (passcode && passcode.length < 6) return { success: false, error: 'Use at least 6 characters for the passcode, or leave it empty.' };
   if (passcode && !viewingRoomSecret()) return { success: false, error: 'Passcodes are not set up yet. Leave it empty, or set MARKETING_SECRET first.' };

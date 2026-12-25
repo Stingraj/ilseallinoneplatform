@@ -79,7 +79,7 @@ export default async function InvoicesPage() {
                       <span className="font-studio font-semibold tabular-nums">{money(Number(r.amount), r.currency ?? 'USD')}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <InvoiceActions key={r.status} id={r.id} quote={quote} status={r.status} number={r.invoice_number} due={addDays(today, 14)} canRemind={Boolean(mail) && settings.stored} />
+                      <InvoiceActions key={r.status} id={r.id} quote={quote} became={Boolean(r.converted_invoice_id)} status={r.status} number={r.invoice_number} due={addDays(today, 14)} canRemind={Boolean(mail) && settings.stored} />
                       <a href={`/api/studio/invoices/${r.id}/pdf`} className={PILL}><Download className="h-3.5 w-3.5" aria-hidden />PDF</a>
                       {!quote && r.status === 'paid' && <a href={`/api/studio/invoices/${r.id}/pdf?as=receipt`} className={PILL}><Download className="h-3.5 w-3.5" aria-hidden />Receipt</a>}
                     </div>

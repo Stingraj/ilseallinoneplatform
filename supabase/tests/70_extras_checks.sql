@@ -72,6 +72,16 @@ begin
 end $$;
 reset role;
 
+-- No visitor and no account may write through a view: that would get past the rules of the table behind it
+do $$
+declare broken text;
+begin
+  select string_agg(c.relname || ' (' || who || ', ' || what || ')', ', ') into broken
+  from pg_class c, unnest(array['anon', 'authenticated']) who, unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) what
+  where c.relnamespace = 'public'::regnamespace and c.relkind = 'v' and has_table_privilege(who, c.oid, what);
+  perform pg_temp.check(broken is null, 'views that can be written to: ' || coalesce(broken, ''));
+end $$;
+
 -- Everybody else ----------------------------------------------------------------------------------------------------
 select pg_temp.act_as('77777777-7777-7777-7777-777777777772');
 do $$
@@ -90,6 +100,8 @@ begin
     begin perform public.save_exhibition(null, null, '{"title":"x"}', '{}'); raise exception 'FAILED: % saves an exhibition', who;
     exception when insufficient_privilege then null; when raise_exception then if sqlerrm <> 'not_owner' then raise; end if; end;
     perform pg_temp.check((select array_agg(label) from public.website_links_public) = array['Shop'], who || ' sees the visible links');
+    begin update public.website_links_public set url = 'https://bad.example.com/'; raise exception 'FAILED: % changes the links', who; exception when insufficient_privilege then null; end;
+    begin delete from public.website_artworks where title = 'Pond'; raise exception 'FAILED: % deletes a work', who; exception when insufficient_privilege then null; end;
     perform pg_temp.check((select array_agg(title order by position) from public.website_exhibition_artworks where exhibition_id = (select id from public.website_exhibitions where title = 'Summer')) = array['Heath', 'Pond'], who || ' sees the public works in order');
     reset role;
   end loop;

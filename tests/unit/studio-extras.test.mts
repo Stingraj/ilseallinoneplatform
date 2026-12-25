@@ -6,7 +6,7 @@ import { money, nextNumber } from '../../src/lib/invoices/totals.ts';
 import { ownPicture } from '../../src/lib/pdf/images.ts';
 import { isSharePath, pictureDownload, pictureName, sharePath } from '../../src/lib/shares/files.ts';
 import { addDays, dayIn, daysBetween, endOfDay, hourIn, isDay, isTimeZone, longDay } from '../../src/lib/studio/dates.ts';
-import { parseRange, reportName, sums } from '../../src/lib/studio/reports.ts';
+import { parseRange, reportName, soldRows, sums } from '../../src/lib/studio/reports.ts';
 import { searchPattern } from '../../src/lib/studio/search.ts';
 import { checkLink, moveId } from '../../src/lib/website/links.ts';
 
@@ -52,11 +52,14 @@ test('reminders: one stage at a time, the latest when some were missed, never on
   const due = '2026-06-01';
   assert.equal(dueStage(due, '2026-06-01', days, []), null);
   assert.equal(dueStage(due, '2026-06-03', days, []), null);
-  assert.equal(dueStage(due, '2026-06-04', days, []), 1);
-  assert.equal(dueStage(due, '2026-06-05', days, [1]), null);
-  assert.equal(dueStage(due, '2026-06-30', days, []), 3);
-  assert.equal(dueStage(due, '2026-06-30', days, [3]), null);
-  assert.equal(dueStage(due, '2026-06-12', days, [0]), 2); // 0: the owner sent one by hand, which is not a stage
+  assert.equal(dueStage(due, '2026-06-04', days, []), 3);
+  assert.equal(dueStage(due, '2026-06-05', days, [3]), null);
+  assert.equal(dueStage(due, '2026-06-30', days, []), 21);
+  assert.equal(dueStage(due, '2026-06-30', days, [21]), null);
+  assert.equal(dueStage(due, '2026-06-12', days, [0]), 10); // 0: the owner sent one by hand, which is not a stage
+  // Other days, chosen after some reminders went out: a later one still comes, and none comes again
+  assert.equal(dueStage(due, '2026-07-11', [30], [3, 10, 21]), 30);
+  assert.equal(dueStage(due, '2026-06-13', days, [10]), null);
   assert.equal(dueStage(null, '2026-06-30', days, []), null);
   assert.deepEqual(reminderDays(['10', 3, '3', 'x', 0, 400, 2.5]), [3, 10]);
   assert.equal(reminderDays(Array.from({ length: 30 }, (_, i) => i + 1)).length, 10);
@@ -123,4 +126,10 @@ test('reports: sensible days, and never a sum across currencies', () => {
   assert.deepEqual(parseRange('x', ['y'], '2026-12-25'), { from: '2026-01-01', to: '2026-12-25' });
   assert.equal(reportName('toString'), 'sales');
   assert.deepEqual(sums([{ amount: 0.1, currency: 'EUR' }, { amount: '0.2', currency: 'EUR' }, { amount: 5, currency: null }, { amount: null, currency: 'DKK' }]), [{ currency: 'USD', total: 5 }, { currency: 'EUR', total: 0.3 }]);
+});
+
+test('the sales report counts what was sold, at the price that was agreed', () => {
+  const sale = (more: object) => ({ sale_date: '2026-05-01', sale_price: 1000, discount: null, commission_percentage: null, status: 'paid', buyer_name: null, artworks: { title: 'Pond', currency: 'EUR' }, ...more });
+  const rows = soldRows([sale({ status: 'lead' }), sale({ status: 'reserved' }), sale({ discount: 20, commission_percentage: 50 }), sale({ status: null, artworks: null }), sale({ sale_price: null })]);
+  assert.deepEqual(rows.map((r) => [r.price, r.kept, r.currency]), [[800, 400, 'EUR'], [1000, 1000, 'USD'], [null, null, 'EUR']]);
 });

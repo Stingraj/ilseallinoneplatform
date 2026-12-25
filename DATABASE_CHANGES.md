@@ -95,6 +95,7 @@ What changes in existing tables:
 - `exhibition_artworks.position` and `website_exhibition_artworks.position`: the order of the works.
 - `exhibitions.invitation_campaign_id`: the invitation written for it.
 - `save_exhibition()`: saves a show, its works and their order in one step, and refuses when somebody saved it in the meantime.
+- **All public views become read-only for visitors and accounts:** `website_*` and `public_artworks`. Before, Supabase's default rights allowed writing through them.
 - The storage bucket `documents` is created if it is missing, and stays private. Shared files go to `shares/<id>/`.
 
 Without this file the studio still works. The new screens name the missing file.

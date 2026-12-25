@@ -4,7 +4,7 @@ import { PasscodeForm } from '@/components/site/passcode-form';
 import { PrivateShell } from '@/components/site/private-shell';
 import { SITE } from '@/lib/site/config';
 import { openShare } from '@/lib/shares/server';
-import { dayIn, longDay } from '@/lib/studio/dates';
+import { longDay } from '@/lib/studio/dates';
 import { formatBytes } from '@/lib/tools/format';
 import { unlockShare } from './actions';
 
@@ -52,7 +52,7 @@ export default async function SharePage({ params, searchParams }: { params: Prom
         ))}
       </ul>
       {!share.items.length && <p className="mt-6">There are no files here yet.</p>}
-      {share.expiresAt && <p className="mt-6 text-sm text-stone">Available until {longDay(dayIn('UTC', share.expiresAt))}.</p>}
+      {share.lastDay && <p className="mt-6 text-sm text-stone">Available until {longDay(share.lastDay)}.</p>}
       <p className="mt-4 max-w-xl text-sm leading-6 text-stone">Pictures © {SITE.artistName}. Please name the artist, and ask before using them for anything else.</p>
     </PrivateShell>
   );

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createECDH, randomBytes, randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
 import { createServerClient } from '@supabase/ssr';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createVerifyCode } from '../../src/lib/certificates/codes.ts';
 import { keepBooks, remindBuyer, type OpenInvoice } from '../../src/lib/invoices/remind.ts';
 import { studioSettings } from '../../src/lib/studio/settings.ts';
@@ -317,7 +317,7 @@ test('late invoices, quotes that ran out, and each reminder once, in the office 
   const before = await studioSettings(db);
   // Invoices that were here already are taken as fully reminded, so that only the ones below count.
   const others = await ok<{ id: string }[]>(db.from('invoices').select('id').in('status', ['unpaid', 'overdue']));
-  for (const { id } of others) await db.from('invoice_reminders').insert({ invoice_id: id, stage: 10, state: 'failed' }); // refused when it is there
+  for (const { id } of others) await db.from('invoice_reminders').insert({ invoice_id: id, stage: 365, state: 'failed' }); // refused when it is there
   const buyer = `buyer-${RUN}@example.net`;
   const make = (number: string, more: object) => add<OpenInvoice & { status: string }>('invoices', { invoice_number: `${number}-${RUN}`, issue_date: '2090-05-01', amount: 900.5, currency: 'EUR', status: 'unpaid', due_date: '2090-06-01', buyer: { name: 'Ada', email: buyer }, seller: { full_name: 'Ilse' }, ...more });
   const late = await make('INV', { notes: 'Bank {{first_name}} 123' });
@@ -363,6 +363,25 @@ test('late invoices, quotes that ran out, and each reminder once, in the office 
     await settings({ timezone: before.timezone, payment_reminders_enabled: before.reminders, payment_reminder_days: before.reminderDays });
     await ok(db.from('invoices').delete().in('id', [late.id, nobody.id, quote.id]).select());
   }
+});
+
+test('visitors and other accounts can read the public views, and change nothing through them', async () => {
+  const work = await add('artworks', { title: `Seen ${RUN}`, status: 'Available', is_public: true, slug: `seen-${RUN}` });
+  const link = await add('website_links', { label: `Shop ${RUN}`, url: 'https://shop.example.com/' });
+  const other = await db.auth.admin.createUser({ email: `other-${RUN}@example.net`, password: `pass-${RUN}-long`, email_confirm: true });
+  assert.equal(other.error, null);
+  for (const signedIn of [false, true]) {
+    const visitor = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
+    if (signedIn) assert.equal((await visitor.auth.signInWithPassword({ email: `other-${RUN}@example.net`, password: `pass-${RUN}-long` })).error, null);
+    assert.equal((await visitor.from('website_artworks').select('title').eq('id', work.id).single()).data?.title, `Seen ${RUN}`);
+    assert.equal((await visitor.from('website_artworks').update({ title: 'Changed' }).eq('id', work.id)).error?.code, '42501');
+    assert.equal((await visitor.from('website_artworks').delete().eq('id', work.id)).error?.code, '42501');
+    assert.equal((await visitor.from('website_links_public').update({ url: 'https://bad.example.com/' }).eq('label', `Shop ${RUN}`)).error?.code, '42501');
+    assert.equal((await visitor.from('website_links_public').insert({ label: 'Mine', url: 'https://bad.example.com/' })).error?.code, '42501');
+  }
+  await ok(db.from('website_links').delete().eq('id', link.id).select());
+  await ok(db.from('artworks').delete().eq('id', work.id).select());
+  await db.auth.admin.deleteUser(other.data.user!.id);
 });
 
 test('a certificate can be checked by everybody who has its code, without learning who owns the work', async () => {

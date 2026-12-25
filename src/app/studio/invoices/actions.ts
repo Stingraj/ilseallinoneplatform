@@ -116,7 +116,7 @@ export async function acceptQuoteAction(id: string, dueDate: string): Promise<Re
   const { client, error } = await getOwnerClient();
   if (!client) return { success: false, error };
   if (dueDate && !isDay(dueDate)) return { success: false, error: 'Choose a due date that exists.' };
-  const claimed = await client.from('invoices').update({ status: 'accepted', updated_at: new Date().toISOString() }).eq('id', id).eq('kind', 'quote').in('status', ['open', 'expired']).select('*, invoice_items(*)');
+  const claimed = await client.from('invoices').update({ status: 'accepted', updated_at: new Date().toISOString() }).eq('id', id).eq('kind', 'quote').in('status', ['open', 'expired']).is('converted_invoice_id', null).select('*, invoice_items(*)');
   if (claimed.error) return { success: false, error: claimed.error.message };
   const quote = claimed.data[0];
   if (!quote) return { success: false, error: 'This quote is not open any more. Reload the page to see what happened to it.' };
@@ -152,13 +152,18 @@ export async function setInvoiceStatusAction(id: string, status: string): Promis
   if (!current) return { success: false, error: problem?.message ?? 'This invoice no longer exists.' };
   const kind: Kind = current.kind ?? 'invoice';
   if (!STATUSES[kind].includes(status)) return { success: false, error: 'Unknown status' };
-  if (current.status === 'accepted') return { success: false, error: 'This quote became an invoice. Change the invoice instead.' };
+  if (current.status === 'accepted') {
+    if (current.converted_invoice_id) return { success: false, error: 'This quote became an invoice. Change the invoice instead.' };
+    // Its invoice was deleted, or making it stopped halfway. Unless it is being made right now, the quote may be opened again.
+    if (Date.now() - Date.parse(current.updated_at) < 60_000) return { success: false, error: 'Its invoice is being made right now. Reload the page in a minute.' };
+  }
 
   const now = new Date().toISOString();
   // The day of payment, for the receipt. The column is missing before the database update.
   const paid = kind === 'invoice' && 'paid_at' in current ? { paid_at: status === 'paid' ? current.paid_at ?? now : null } : {};
-  const { error: updateError } = await client.from('invoices').update({ status, updated_at: now, ...paid }).eq('id', id);
+  const { data: changed, error: updateError } = await client.from('invoices').update({ status, updated_at: now, ...paid }).eq('id', id).eq('status', current.status).select('id');
   if (updateError) return { success: false, error: updateError.message };
+  if (!changed.length) return { success: false, error: 'It was changed somewhere else in the meantime. Reload the page to see it.' };
   const followed = kind === 'invoice' && current.sale_id ? await followInvoice(client, current.sale_id, status) : null;
   if (followed) return { success: false, error: followed };
   revalidatePath('/studio/invoices');

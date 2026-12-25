@@ -8,11 +8,18 @@ import { Input } from '@/components/ui/input';
 import { submitted } from '@/lib/studio/submit';
 import { acceptQuoteAction, sendReminderAction, setInvoiceStatusAction } from './actions';
 
-/** due: a sensible due date for the invoice that a quote becomes. */
-export function InvoiceActions({ id, quote, status, number, due, canRemind }: { id: string; quote: boolean; status: string; number: string; due: string; canRemind: boolean }) {
+/** became: the quote has its invoice. due: a sensible due date for the invoice that a quote becomes. */
+export function InvoiceActions({ id, quote, became, status, number, due, canRemind }: { id: string; quote: boolean; became: boolean; status: string; number: string; due: string; canRemind: boolean }) {
   const { act, busy } = useAct();
   const [accepting, setAccepting] = useState(false);
-  if (status === 'accepted') return null;
+  if (status === 'accepted') {
+    return became ? null : (
+      <>
+        <p className="w-full text-xs text-amber-800">Accepted, but its invoice is missing. First look whether the buyer has a new invoice in this list. If not, open the quote again.</p>
+        <button type="button" disabled={busy} className={PILL} onClick={() => act(() => setInvoiceStatusAction(id, 'open'), `${number} is open again`)}>Open the quote again</button>
+      </>
+    );
+  }
 
   if (accepting) {
     return (

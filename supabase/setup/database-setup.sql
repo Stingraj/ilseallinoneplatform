@@ -2603,7 +2603,7 @@ alter table public.invoices add constraint invoices_status_check check (
 create table if not exists public.invoice_reminders (
   id uuid primary key default gen_random_uuid(),
   invoice_id uuid not null references public.invoices (id) on delete cascade,
-  stage smallint check (stage between 1 and 10),   -- null: sent by hand
+  stage smallint check (stage between 1 and 365),  -- how many days after the due date it was due; null: sent by hand
   state text not null default 'sending' check (state in ('sending', 'sent', 'failed')),
   error text,
   created_at timestamptz not null default now()
@@ -2725,6 +2725,17 @@ begin
     execute format('grant all on public.%I to service_role', name);
     execute format('drop policy if exists %I on public.%I', name || '_owner_all', name);
     execute format('create policy %I on public.%I for all to authenticated using (public.is_studio_owner()) with check (public.is_studio_owner())', name || '_owner_all', name);
+  end loop;
+end $$;
+
+-- 8. The public views are for reading only -----------------------------------------------------------------------
+-- Supabase lets every visitor write to new views as well, and a view on a single table hands such a change on to the
+-- table, past its access rules. That goes for the views of the earlier files too, and for the one of the old site.
+do $$
+declare name text;
+begin
+  for name in select viewname from pg_views where schemaname = 'public' and (viewname like 'website\_%' or viewname = 'public_artworks') loop
+    execute format('revoke insert, update, delete, truncate, references, trigger on public.%I from public, anon, authenticated', name);
   end loop;
 end $$;
 
