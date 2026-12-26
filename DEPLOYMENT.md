@@ -8,6 +8,8 @@
 
 **The short way:** paste the whole of `supabase/setup/database-setup.sql` into an empty query in the SQL editor of the archive's Supabase project and press **Run**. If the project has several accounts, it lists them and changes nothing: put the owner's email address on the marked line and run it again. It worked only if the result says `SETUP COMPLETE`. It does steps 1 and 2 below except the last file, all or nothing, and keeps a copy of every existing table in the schema `studio_backup`. That copy holds the rows, not the stored pictures or the access rules. Then go on with step 3.
 
+If an earlier version of this file already ran in the same project, it changes nothing and says so. Then only `supabase/migrations/20261226000000_studio_extras.sql` is needed.
+
 **One by one**, in the Supabase project of the archive:
 
 1. Make a backup: **Database → Backups**, or
@@ -31,7 +33,8 @@
    7. `supabase/migrations/20261223000400_two_step_sign_in.sql`
    8. `supabase/migrations/20261224000000_phone_app.sql`
    9. `supabase/migrations/20261225000000_painting.sql`
-   10. Later, as soon as the old portfolio site is no longer used: `supabase/migrations/20261223000300_private_artist_profile.sql`. It hides the artist's private contact details, which are public until then
+   10. `supabase/migrations/20261226000000_studio_extras.sql`
+   11. Later, as soon as the old portfolio site is no longer used: `supabase/migrations/20261223000300_private_artist_profile.sql`. It hides the artist's private contact details, which are public until then
 
 3. Run **Advisors → Security** and look at anything new.
 
@@ -43,7 +46,7 @@
    - new accounts are allowed, if you want to invite people who have no account yet
    - your own SMTP server is set, if you want to invite people. Supabase's built-in email only reaches members of your Supabase team
 
-Better still, try it on a Supabase branch first. To undo: `supabase/rollback/20261225000000_painting.down.sql`, then `supabase/rollback/20261224000000_phone_app.down.sql`, then `supabase/rollback/20261223000400_two_step_sign_in.down.sql`, then `supabase/rollback/20261223000000_marketing.down.sql`.
+Better still, try it on a Supabase branch first. To undo: `supabase/rollback/20261226000000_studio_extras.down.sql`, then `supabase/rollback/20261225000000_painting.down.sql`, then `supabase/rollback/20261224000000_phone_app.down.sql`, then `supabase/rollback/20261223000400_two_step_sign_in.down.sql`, then `supabase/rollback/20261223000000_marketing.down.sql`.
 
 ## 2. Settings in Vercel
 
@@ -65,6 +68,10 @@ openssl rand -base64 48
 ```
 
 If you lose or change `MARKETING_SECRET`, unsubscribe links in emails already sent stop working and every service has to be connected again.
+
+### Payment reminders
+
+They are off. The owner turns them on under **Studio settings**, after choosing the time zone. They need `CRON_SECRET`, an email service, and a confirmed sending domain. The same page shows which of these are missing.
 
 ### The phone app
 

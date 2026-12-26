@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CharcoalFilter } from '@/components/site/drawings';
 import { ArtworkImage } from '@/components/site/artwork-image';
 import { EnquiryForm } from '@/components/site/enquiry-form';
+import { PasscodeForm } from '@/components/site/passcode-form';
+import { PrivateShell } from '@/components/site/private-shell';
 import { TrackView } from '@/components/site/track-view';
-import { SITE } from '@/lib/site/config';
 import { loadViewingRoom } from '@/lib/viewing-rooms/server';
-import { PasscodeForm } from './passcode-form';
+import { unlockRoom } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Private viewing', robots: { index: false, follow: false, nocache: true } };
@@ -17,47 +17,34 @@ const CLOSED_COPY = {
   inactive: 'This private viewing is not open at the moment.',
 } as const;
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="site relative min-h-screen">
-      <CharcoalFilter />
-      <header className="site-container flex h-20 items-center justify-between">
-        <Link href="/" className="charcoal font-hand text-2xl font-bold">{SITE.artistName}</Link>
-        <span className="eyebrow">Private viewing</span>
-      </header>
-      <main className="site-container pb-28 pt-10">{children}</main>
-    </div>
-  );
-}
-
 export default async function ViewingRoomPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const result = await loadViewingRoom(token);
 
   if (result.kind === 'not_found' || result.kind === 'closed') {
     return (
-      <Shell>
+      <PrivateShell label="Private viewing">
         <h1 className="display-lg max-w-3xl">{result.kind === 'closed' ? CLOSED_COPY[result.state] : 'This link is not valid.'}</h1>
         <p className="mt-6 max-w-md text-stone">If you were expecting to see works here, please contact the studio and a new link will be sent to you.</p>
         <Link href="/contact" className="link-underline mt-8 inline-block text-[12px] uppercase tracking-[0.22em]">Contact the studio</Link>
-      </Shell>
+      </PrivateShell>
     );
   }
 
   if (result.kind === 'passcode') {
     return (
-      <Shell>
+      <PrivateShell label="Private viewing">
         <p className="eyebrow">Prepared for you</p>
         <h1 className="display-lg mt-4 max-w-3xl">{result.title}</h1>
         <p className="mt-6 max-w-md text-stone">Please enter the passcode you received with your invitation.</p>
-        <PasscodeForm token={token} />
-      </Shell>
+        <PasscodeForm action={unlockRoom.bind(null, token)} />
+      </PrivateShell>
     );
   }
 
   const { room, artworks } = result;
   return (
-    <Shell>
+    <PrivateShell label="Private viewing">
       <TrackView event="viewing_room_open" />
       <p className="eyebrow">Prepared for you</p>
       <h1 className="display-xl mt-4 max-w-5xl">{room.title}</h1>
@@ -92,6 +79,6 @@ export default async function ViewingRoomPage({ params }: { params: Promise<{ to
           <EnquiryForm sourcePage={`/viewing/${room.id}`} compact />
         </div>
       </section>
-    </Shell>
+    </PrivateShell>
   );
 }

@@ -80,6 +80,8 @@ interface ArtistCatalogPDFProps {
   sales: Sale[];
   profile?: ArtistProfileRow | null;
   showPrice: boolean;
+  /** Another first page, for the catalogue of a show: its title, and its place and dates. */
+  cover?: { title: string; subtitle: string };
 }
 
 function dash(value: string | number | null | undefined) {
@@ -96,10 +98,12 @@ function getContactLines(profile?: ArtistProfileRow | null) {
   ].filter(Boolean);
 }
 
-function CoverPage({ profile }: { profile?: ArtistProfileRow | null }) {
+function CoverPage({ profile, cover }: { profile?: ArtistProfileRow | null; cover?: ArtistCatalogPDFProps['cover'] }) {
   return (
     <Page size="A4" style={styles.cover}>
-      <Text style={styles.coverName}>{getProfileDisplayName(profile)}</Text>
+      {cover ? <Text style={styles.coverName}>{cover.title}</Text> : null}
+      {cover?.subtitle ? <Text style={{ ...styles.coverContact, marginBottom: 40 }}>{cover.subtitle}</Text> : null}
+      <Text style={cover ? { ...styles.coverContact, fontSize: 16, marginBottom: 8 } : styles.coverName}>{getProfileDisplayName(profile)}</Text>
       {getContactLines(profile).map((line) => (
         <Text key={line} style={styles.coverContact}>{line}</Text>
       ))}
@@ -132,10 +136,10 @@ function ArtworkDetailLines({ artwork, sale, showPrice }: { artwork: Artwork; sa
   );
 }
 
-export function ArtistCatalogPDF({ artworks, sales, profile, showPrice }: ArtistCatalogPDFProps) {
+export function ArtistCatalogPDF({ artworks, sales, profile, showPrice, cover }: ArtistCatalogPDFProps) {
   return (
     <Document>
-      <CoverPage profile={profile} />
+      <CoverPage profile={profile} cover={cover} />
 
       {artworks.map((artwork) => {
         const sale = getSaleForArtwork(sales, artwork);

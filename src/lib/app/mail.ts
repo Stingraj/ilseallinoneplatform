@@ -31,5 +31,6 @@ export async function studioMail(): Promise<StudioMail | null> {
 export async function sendFromStudio(mail: StudioMail, message: { to: string; subject: string; body: string; replyTo?: string }): Promise<string | null> {
   const id = await queueMessage({ workspaceId: mail.workspace.id, to: message.to.trim().toLowerCase(), kind: 'transactional', payload: { subject: literal(message.subject), body: literal(message.body), reply_to: message.replyTo } });
   const result = await deliverNow(id);
-  return result.status === 'sent' ? null : result.error ?? 'The email could not be sent.';
+  // "sending": the background worker was quicker and has it in hand. Calling that a failure would invite a second email.
+  return ['sent', 'sending'].includes(result.status) ? null : result.error ?? 'The email could not be sent.';
 }

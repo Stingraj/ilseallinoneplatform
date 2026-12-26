@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type CSSProperties } from 'react';
-import { ExternalLink, KeyRound, LogOut, Menu, Plus, Smartphone } from 'lucide-react';
+import { ExternalLink, KeyRound, LogOut, Menu, Plus, Search, Settings2, Smartphone } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -91,6 +91,11 @@ function StudioNav({ owner, onNavigate }: { owner: boolean; onNavigate?: () => v
             <Smartphone className="h-4 w-4" aria-hidden /> Phone app
           </a>
         )}
+        {owner && (
+          <Link href="/studio/settings" onClick={onNavigate} aria-current={pathname === '/studio/settings' ? 'page' : undefined} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900">
+            <Settings2 className="h-4 w-4 shrink-0" aria-hidden /> Studio settings
+          </Link>
+        )}
         <Link href="/studio/account" onClick={onNavigate} aria-current={pathname === '/studio/account' ? 'page' : undefined} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900">
           <KeyRound className="h-4 w-4 shrink-0" aria-hidden /> Your account
         </Link>
@@ -134,7 +139,7 @@ export function StudioShell({ children, owner = true }: { children: React.ReactN
 
             <nav aria-label="Breadcrumb" className="min-w-0 flex-1 text-sm">
               <ol className="flex items-center gap-2 truncate">
-                <li className="font-semibold text-slate-900">{section.name}</li>
+                <li className="truncate font-semibold text-slate-900">{section.name}</li>
                 {subLink && subLink.href !== section.href && (
                   <>
                     <li className="text-slate-300" aria-hidden>
@@ -147,13 +152,24 @@ export function StudioShell({ children, owner = true }: { children: React.ReactN
             </nav>
 
             {owner && (
+              <form action="/studio/search" role="search" className="relative hidden w-64 lg:block">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+                <input type="search" name="q" required maxLength={80} aria-label="Search the studio" placeholder="Search the studio" className="h-9 w-full rounded-full bg-slate-100 pl-9 pr-3 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              </form>
+            )}
+            {owner && (
+              <Button asChild variant="ghost" size="icon" className="lg:hidden" aria-label="Search the studio">
+                <Link href="/studio/search"><Search className="h-5 w-5" aria-hidden /></Link>
+              </Button>
+            )}
+            {owner && (
               <Button asChild variant="ghost" size="icon" className="lg:hidden" aria-label="Open the phone app">
                 <a href="/app"><Smartphone className="h-5 w-5" aria-hidden /></a>
               </Button>
             )}
             <Button asChild size="sm" className="rounded-full bg-slate-900 text-white hover:bg-slate-800">
-              <Link href={marketing ? '/studio/marketing/campaigns/new' : '/studio/archive/new'}>
-                <Plus className="mr-1 h-4 w-4" aria-hidden /> {marketing ? 'New campaign' : 'Add artwork'}
+              <Link href={marketing ? '/studio/marketing/campaigns/new' : '/studio/archive/new'} aria-label={marketing ? 'New campaign' : 'Add artwork'}>
+                <Plus className="h-4 w-4 sm:mr-1" aria-hidden /> <span className="hidden sm:inline">{marketing ? 'New campaign' : 'Add artwork'}</span>
               </Link>
             </Button>
           </div>

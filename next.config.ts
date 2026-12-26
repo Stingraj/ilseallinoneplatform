@@ -68,7 +68,7 @@ const nextConfig: NextConfig = {
       { source: '/app/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
       // The phone app updates through this file, so it is asked for again every time.
       { source: '/app-sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
-      { source: '/viewing/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      ...['/viewing/:path*', '/share/:path*', '/verify/:path*'].map((source) => ({ source, headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] })),
     ];
   },
 };

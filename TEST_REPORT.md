@@ -1,19 +1,21 @@
 # Test report of the marketing platform
 
-24 December 2026. Everything ran on a local copy with a real Postgres database, Supabase's own sign-in and API servers, a mail catcher, and stand-ins for outside services. **Nothing was tested against a live Supabase project or a real outside account.**
+25 December 2026. Everything ran on a local copy with a real Postgres database, Supabase's own sign-in and API servers, a mail catcher, and stand-ins for outside services. **Nothing was tested against a live Supabase project or a real outside account.**
 
 ## Results
 
 | Test | Result | Run it again |
 |---|---|---|
-| Unit tests | 126 passed | `npm test` |
-| Integration tests | 29 passed | `npm run test:integration` (needs the local stack) |
+| Unit tests | 138 passed | `npm test` |
+| Integration tests | 33 passed | `npm run test:integration` (needs the local stack) |
 | Database: apply, check rules, roll back, apply again | Passed | `scripts/test-migrations.sh` |
 | Types | No errors | `npm run typecheck` |
 | Lint | 0 errors, 86 warnings, most of them older | `npm run lint` |
 | Production build | Passed, and its main pages were opened | `npm run build` |
 | Browser and API scripts for marketing and two-step sign-in, 99 steps (23 December, repeated on 24 December) | Passed | Not in the repository |
 | Browser scripts for the phone app, replies and passwords | Passed | Not in the repository |
+| Browser scripts for certificates, quotes, receipts, file sharing, link in bio, search, reports, settings and exhibitions, 91 steps | Passed | Not in the repository |
+| Private files against the real Supabase storage server, 13 steps | Passed | Not in the repository |
 | Browser script for every form of the studio, each checked in the database, 31 steps | Passed after the four fixes below | Not in the repository |
 
 ## What was tried from beginning to end
@@ -53,6 +55,20 @@ Photographing every screen with sample data showed two smaller faults, both fixe
 
 - **Dates could change while a page opened.** Six marketing screens and the sales list in the archive wrote dates in the time zone of the reader's computer instead of the workspace's. The time zone is now a required argument, so the type check finds a missing one.
 - **Marketing addresses lost letters such as ø.** "Ilse Sørensen Murdock" became `ilse-s-rensen-murdock`. The website already had a helper that writes `ilse-sorensen-murdock`; marketing now uses the same one (`src/lib/slug.ts`).
+
+## The features from pull request 1, 25 December
+
+Certificates, quotes and receipts, payment reminders, file sharing, link in bio, search, reports, settings, and the additions to exhibitions were moved over from the older build and fitted to the present studio. Each was used in a browser on a copy with the shape of the live database, and the result was compared with the database:
+
+- **Certificates:** made from the page of a work, the PDF read back, its QR code scanned, checked by a visitor, withdrawn. The public page never shows the buyer or the reason.
+- **Quotes and payments:** a quote leaves the sale alone; accepted, it becomes one invoice with the same lines; paid, it has a receipt. Reminders go out once for each stage, also when several runs meet, only in the studio's office hours, and never the day after another one. The emails went to a local catcher.
+- **File sharing:** upload, passcode, download, wrong link, withdrawn, renewed, expired, deleted together with its files. The access rules were also tried on Supabase's own storage server: a visitor and another account can neither upload, list, download nor delete.
+- **Exhibitions:** the order of the works is kept on the website and in the catalogue; a newer edit from another window is not overwritten; the invitation is a draft without private works, and nothing is sent.
+- **Before the database update:** every one of these screens opens and names the missing file, and invoices and exhibitions still work as before.
+
+Found on the way and fixed: **new exhibitions never got a web address**, so "View on the website" did not appear for them.
+
+A review of the new code by a second reader found nine faults, all fixed. The serious one was older than these features: **the public views of the database could be written to**. Supabase lets visitors write to new views, and a view on a single table hands the change on to the table, past its access rules. A visitor could have changed or deleted works. Migration `20261226000000` closes this for every public view, also for `public_artworks` of the old site, and the database checks now fail when any view can be written to. The others: the sales report counted enquiries and left out discounts; other reminder days could skip a reminder or repeat one; a quote could stay accepted without an invoice; two windows could undo an acceptance; an email that was on its way was reported as failed; an invoice paid a moment ago could still be reminded of; the last day of a shared link was a day off west of Greenwich; more than 30 pictures were left out without a word.
 
 ## What was not tested
 

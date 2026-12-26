@@ -1,4 +1,5 @@
 import { callPainters, remindOwners } from '../../app/notify.ts';
+import { keepBooks } from '../../invoices/remind.ts';
 import { randomUUID } from 'node:crypto';
 import { connectionFor } from '../connections.ts';
 import { inParallel, must, rpc, service, lasting } from '../db.ts';
@@ -54,6 +55,7 @@ export async function tick(budgetMs = 45_000): Promise<TickReport> {
   await guard('finish', async () => { await rpc('mk_finish_campaigns'); });
   await guard('phone', async () => { await remindOwners(); });
   await guard('painting', async () => { await callPainters(); });
+  await guard('invoices', async () => { if (left() > 8000) report.problems.push(...(await keepBooks(new Date(), () => left() > 8000)).problems); });
   await guard('social', async () => { report.posts = await publishDuePosts(); });
   await guard('upkeep', async () => { if (left() > 5000) await upkeep(each); });
 

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRoomToken, hashRoomToken, isWellFormedToken, passcodeProof, roomSecret, roomState, safeEqual } from '../../src/lib/viewing-rooms/tokens.ts';
-import { invoiceTotals, nextInvoiceNumber } from '../../src/lib/invoices/totals.ts';
+import { invoiceTotals, nextNumber } from '../../src/lib/invoices/totals.ts';
 import { formatBytes, safeFileName, savingPercent } from '../../src/lib/tools/format.ts';
 import { submitted } from '../../src/lib/studio/submit.ts';
 import { isStudioOwner } from '../../src/lib/auth/owner.ts';
@@ -48,8 +48,8 @@ test('invoice totals round to cents and add tax only when set', () => {
 });
 
 test('invoice numbers are sequential per year', () => {
-  assert.equal(nextInvoiceNumber([], 2026), 'INV-2026-001');
-  assert.equal(nextInvoiceNumber(['INV-2026-001', 'INV-2026-009', 'INV-2025-044', 'legacy-7'], 2026), 'INV-2026-010');
+  assert.equal(nextNumber([], 2026), 'INV-2026-001');
+  assert.equal(nextNumber(['INV-2026-001', 'INV-2026-009', 'INV-2025-044', 'legacy-7'], 2026), 'INV-2026-010');
 });
 
 test('file helpers', () => {

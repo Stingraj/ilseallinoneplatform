@@ -170,6 +170,20 @@ Installed from the website at `/app`. Tested as an emulated iPhone, the painting
 | Personal notes that the helper says after a finished task, and questions that can be answered | Tested, in the app and in the studio |
 | The helper in the studio on a computer | Tested |
 
+## The studio: documents, sharing and overview
+
+| Feature | Status |
+|---|---|
+| Certificate of authenticity as a PDF with a QR code, and a public page that checks it | Tested |
+| Quotes that become an invoice in one step, receipts | Tested |
+| Payment reminders by hand and by themselves | Awaiting configuration (email service) |
+| Private file sharing: last day, passcode, withdraw, list of downloads | Tested |
+| Link in bio at `/links` | Tested |
+| Search over works, collectors, exhibitions, enquiries and invoices | Tested |
+| Reports on sales, invoices, works, enquiries and exhibitions, as a table to download | Tested |
+| Studio settings: time zone, dates, reminders, what is connected | Tested |
+| Exhibitions: order of the works, catalogue, invitation as a draft, a warning before a newer edit is overwritten | Tested |
+
 ## Mailchimp features that are not here
 
 Postcards by post, a phone app for campaigns (Ilse’s own app covers works, messages and to-do), appointment booking, a shared inbox, a website builder (the artist's own site exists instead), Google Ads, a listed Zapier app, and trained prediction models. Mailchimp also has years of sending reputation, which no software can replace: a new domain has to be warmed up slowly.

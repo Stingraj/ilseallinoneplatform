@@ -1,10 +1,10 @@
 'use client';
 
 import { useActionState } from 'react';
-import { unlockRoom } from './actions';
 
-export function PasscodeForm({ token }: { token: string }) {
-  const [error, action, pending] = useActionState(unlockRoom.bind(null, token), null);
+/** unlock: returns what is wrong, or leads on to the page. */
+export function PasscodeForm({ action: unlock }: { action: (previous: string | null, data: FormData) => Promise<string | null> }) {
+  const [error, action, pending] = useActionState(unlock, null);
   return (
     <form action={action} className="mt-10 max-w-sm space-y-4">
       <label htmlFor="passcode" className="eyebrow">Passcode</label>

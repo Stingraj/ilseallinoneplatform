@@ -8,7 +8,7 @@ import re
 NAMES = [
     '20261025000000_studio_owner_security', '20261025000100_studio_additive_schema',
     '20261223000000_marketing_tables', '20261223000100_marketing_functions', '20261223000200_marketing_security',
-    '20261223000400_two_step_sign_in', '20261224000000_phone_app', '20261225000000_painting',
+    '20261223000400_two_step_sign_in', '20261224000000_phone_app', '20261225000000_painting', '20261226000000_studio_extras',
 ]
 HEAD = r"""-- Artist Studio: complete database setup in one file. Built from supabase/migrations by scripts/build-database-setup.py.
 -- 1. Paste the whole file into an empty query in Supabase > SQL Editor of the website's project. Select nothing, press Run.
@@ -35,6 +35,9 @@ begin
       coalesce((select string_agg(email, ', ') from (select email from auth.users where email is not null order by created_at limit 20) a), 'none yet, create one under Authentication > Users');
   end if;
   if to_regclass('public.studio_owners') is not null or to_regclass('public.mk_workspaces') is not null then
+    if to_regclass('public.painting_diary') is not null and to_regclass('public.studio_settings') is null then
+      raise exception 'Nothing was changed. This database already has the setup of 25 December. Run supabase/migrations/20261226000000_studio_extras.sql instead: it adds what is new.';
+    end if;
     raise exception 'Nothing was changed. Part of the studio setup is already in this database.';
   end if;
   execute 'create schema studio_backup';

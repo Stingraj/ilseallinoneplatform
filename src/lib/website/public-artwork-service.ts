@@ -89,6 +89,12 @@ export const getPublicProfile = cache(async (): Promise<PublicProfile | null> =>
   return legacy.error ? null : toPublicProfile(legacy.data);
 });
 
+/** The links of /links, in the owner's order. None before the database knows them. */
+export const getPublicLinks = cache(async (): Promise<{ label: string; url: string }[]> => {
+  const { data } = (await createPublicClient()?.from('website_links_public').select('label, url').order('sort_order')) ?? { data: null };
+  return (data ?? []).filter((link) => /^(https:\/\/|mailto:)/.test(link.url));
+});
+
 export const getPublicExhibitions = cache(async (): Promise<PublicExhibition[]> => {
   const supabase = createPublicClient();
   if (!supabase) return [];
@@ -109,6 +115,12 @@ export async function getExhibitionArtworks(exhibitionId: string): Promise<Publi
     .from('website_exhibition_artworks')
     .select(`exhibition_id, ${WEBSITE_ARTWORK_COLUMNS}`)
     .eq('exhibition_id', exhibitionId);
+  if (!error && data.length > 1) {
+    // In the order of the show. The column came later, so its absence only costs the order.
+    const { data: order } = await supabase.from('website_exhibition_artworks').select('id, position').eq('exhibition_id', exhibitionId);
+    const place = new Map((order ?? []).map((row) => [row.id, row.position as number]));
+    data.sort((a, b) => (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0));
+  }
   return error ? [] : (data ?? []).map(toPublicArtwork);
 }
 

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
+import { LinkReveal } from '@/components/studio/link-reveal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,21 +12,6 @@ import { createViewingRoomAction, renewViewingRoomLinkAction, revokeViewingRoomA
 
 interface ArtworkOption { id: string; title: string; image_url: string | null; status: string }
 interface ContactOption { id: string; name: string }
-
-export function LinkReveal({ link, onDone }: { link: string; onDone: () => void }) {
-  return (
-    <div role="status" className="space-y-3 rounded-2xl bg-[#FFF3EB] p-4">
-      <p className="text-sm font-semibold text-slate-900">Copy this link now. For security it is shown only once.</p>
-      <div className="flex gap-2">
-        <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Viewing room link" />
-        <Button type="button" variant="outline" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success('Link copied'))}>
-          <Copy className="h-4 w-4" aria-hidden /><span className="sr-only">Copy</span>
-        </Button>
-      </div>
-      <Button type="button" size="sm" variant="ghost" onClick={onDone}>Done</Button>
-    </div>
-  );
-}
 
 export function RoomBuilder({ artworks, contacts }: { artworks: ArtworkOption[]; contacts: ContactOption[] }) {
   const [pending, startTransition] = useTransition();
